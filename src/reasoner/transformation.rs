@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json;
 use std::sync::{Arc, RwLock};
 
-use super::sampling::sample_random;
+use super::sampling::{sample_random, sample_most_different};
 use crate::data_node::FieldValue;
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
@@ -100,7 +100,7 @@ async fn determine_transformation<R: Reasoner>(
     let system_prompt =
         get_system_prompt(reasoner, document_lineage, PromptName::Transformation).await?;
     let user_prompt =
-        get_user_prompt(Arc::clone(&normalization_context), &field, contexts.clone()).await?;
+        get_user_prompt(reasoner, Arc::clone(&normalization_context), &field, contexts.clone()).await?;
     let schema = serde_json::to_value(schemars::schema_for!(TransformationResponse))
         .expect("Failed to serialise TransformationResponse schema");
 
@@ -151,7 +151,8 @@ async fn determine_transformation<R: Reasoner>(
     Ok((transformation, reasoner_metadata))
 }
 
-async fn get_user_prompt(
+async fn get_user_prompt<R: Reasoner>(
+    reasoner: &R,
     normalization_context: Arc<RwLock<NormalizationContext>>,
     field: &str,
     group: Vec<Arc<Context>>,
@@ -173,7 +174,7 @@ async fn get_user_prompt(
         .clone()
         .unwrap_or("Unknown".to_string());
 
-    let group = sample_random(group, read_lock!(normalization_context).context_sample_size);
+    let group = sample_most_different(reasoner, Arc::clone(&normalization_context), group).await?;
     let context_strings: Vec<String> = group
         .iter()
         .map(|context| {
@@ -187,11 +188,7 @@ async fn get_user_prompt(
         .flat_map(|context| context.data_node.fields.get_all(field))
         .cloned()
         .collect();
-    let samples = sample_random(
-        values,
-        read_lock!(normalization_context).context_sample_size,
-    );
-    let values: Vec<String> = samples
+    let values: Vec<String> = values
         .iter()
         .map(|field_value| field_value.to_string())
         .collect();
