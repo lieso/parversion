@@ -70,7 +70,7 @@ pub async fn run() -> Result<(), Errors> {
                     .expect("Failed to serialize document metadata")
             );
         } else {
-            println!("{}", document.to_string());
+            println!("{}", document);
         }
     }
 

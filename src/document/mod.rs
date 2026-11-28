@@ -149,10 +149,6 @@ impl Document {
         Ok(document)
     }
 
-    pub fn to_string(&self) -> String {
-        self.data.clone()
-    }
-
     pub fn to_meta_context(&self) -> Result<(Vec<MetaContext>, Vec<Document>), Errors> {
         log::trace!("In to_meta_context");
 
@@ -313,6 +309,12 @@ impl Document {
             DocumentType::Xml => unimplemented!(),
             DocumentType::Html => unimplemented!(),
         }
+    }
+}
+
+impl fmt::Display for Document {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}", self.data)
     }
 }
 
