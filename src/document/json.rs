@@ -194,7 +194,7 @@ impl Json {
 
                 let is_network_boundary = network
                     .as_ref()
-                    .map_or(true, |network| child_context.network.id != network.id);
+                    .is_none_or(|network| child_context.network.id != network.id);
 
                 if is_network_boundary {
                     let mut inner_result: Value = Value::Object(Map::new());
@@ -491,7 +491,7 @@ impl Json {
 
                         recurse(
                             meta_context,
-                            render_ids.clone(),
+                            render_ids,
                             Arc::clone(child),
                             next_network_name,
                             context_string_target_ids,
@@ -514,7 +514,7 @@ impl Json {
 
                         recurse(
                             meta_context,
-                            render_ids.clone(),
+                            render_ids,
                             Arc::clone(child),
                             next_network_name,
                             context_string_target_ids,
@@ -548,7 +548,7 @@ impl Json {
                     }
                     recurse(
                         meta_context,
-                        render_ids.clone(),
+                        render_ids,
                         Arc::clone(child),
                         next_network_name,
                         context_string_target_ids,
@@ -560,7 +560,7 @@ impl Json {
 
         recurse(
             meta_context,
-            render_ids.clone(),
+            render_ids,
             Arc::clone(&graph_root),
             "test",
             context_string_target_ids,

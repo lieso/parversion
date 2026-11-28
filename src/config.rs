@@ -60,12 +60,10 @@ fn get_default_prompts_location() -> String {
 
 impl Default for Config {
     fn default() -> Self {
-        let config = Config {
+        Config {
             dev: DevConfig::default(),
             reasoner: ReasonerConfig::default(),
-        };
-
-        config
+        }
     }
 }
 

@@ -217,10 +217,8 @@ impl BasisGraph {
                 .unwrap()
                 .clone();
 
-            if let Some(normal_context) = normal_meta_context
-                .contexts_lookup
-                .get(&target_context.id)
-                .clone()
+            if let Some(normal_context) =
+                normal_meta_context.contexts_lookup.get(&target_context.id)
             {
                 return Ok(Some(normal_context.clone()));
             }

@@ -495,7 +495,7 @@ impl BasisNetwork {
         if target_graph_nodes.is_empty() {
             log::warn!(
                 "Could not find target graph nodes within current network: {}",
-                xpath.to_string()
+                xpath
             );
         }
 
@@ -530,10 +530,10 @@ impl BasisNetwork {
                 if target_basis_node.lineage == *expected_lineage {
                     next_contexts.push((target_context, target_basis_node.clone()));
                 } else {
-                    log::warn!("xpath located basis node in that does not correspond to the traversal being applied: {}", xpath.to_string());
+                    log::warn!("xpath located basis node in that does not correspond to the traversal being applied: {}", xpath);
                 }
             } else {
-                log::warn!("xpath located context that does not correspond to a basis node in any network: {}", xpath.to_string());
+                log::warn!("xpath located context that does not correspond to a basis node in any network: {}", xpath);
             }
         }
 

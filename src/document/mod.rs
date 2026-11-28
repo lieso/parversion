@@ -104,7 +104,7 @@ impl Document {
             reasoner_metadata.cost,
         );
 
-        let lineage = generate_document_lineage(&metadata);
+        let lineage = generate_document_lineage(metadata);
 
         let document = Document {
             document_type: metadata.document_type.clone().unwrap(),
@@ -131,7 +131,7 @@ impl Document {
             return Err(Errors::DocumentNotProvided);
         }
 
-        let lineage = generate_document_lineage(&metadata);
+        let lineage = generate_document_lineage(metadata);
 
         let document = Document {
             document_type: metadata.document_type.clone().unwrap(),
