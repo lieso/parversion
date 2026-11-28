@@ -16,6 +16,8 @@ use crate::provider::Provider;
 use html::Html;
 use json::Json;
 
+const ROOT: &str = "root";
+
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub enum DocumentType {
     Json,
@@ -321,7 +323,7 @@ impl fmt::Display for Document {
 fn generate_document_lineage(metadata: &Metadata) -> Lineage {
     let mut hashes: Vec<Hash> = Vec::new();
 
-    hashes.push(Hash::from_str("root"));
+    hashes.push(Hash::from_str(ROOT));
 
     if let Some(document_type) = &metadata.document_type {
         hashes.push(Hash::from_str(&document_type.to_string()));
