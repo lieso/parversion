@@ -388,14 +388,12 @@ impl Context {
         if self.data_node.fields.is_empty() {
             if self.network.name.is_empty() {
                 panic!("network name is empty");
+            } else if context_string.is_empty() {
+                let positional_context = self.network.name.to_string();
+                return Ok(positional_context);
             } else {
-                if context_string.is_empty() {
-                    let positional_context = self.network.name.to_string();
-                    return Ok(positional_context);
-                } else {
-                    let positional_context = format!("{} -> {}", context_string, self.network.name);
-                    return Ok(positional_context);
-                }
+                let positional_context = format!("{} -> {}", context_string, self.network.name);
+                return Ok(positional_context);
             }
         }
 

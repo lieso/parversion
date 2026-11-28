@@ -35,7 +35,7 @@ pub async fn run() -> Result<(), Errors> {
 
     let start = Instant::now();
 
-    let _ = ensure_prerequisites()?;
+    ensure_prerequisites()?;
 
     setup();
 

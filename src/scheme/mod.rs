@@ -46,11 +46,11 @@ impl Value {
             Value::List(_l) => Err(Errors::FieldConversionError(
                 "Attempted to convert a Schem list to a FieldValue variant".to_string(),
             )),
-            Value::Integer(i) => Ok(FieldValue::Integer(i.clone())),
-            Value::Float(f) => Ok(FieldValue::Float(f.clone())),
+            Value::Integer(i) => Ok(FieldValue::Integer(*i)),
+            Value::Float(f) => Ok(FieldValue::Float(*f)),
             Value::Str(s) => Ok(FieldValue::Text(s.to_string())),
             Value::Char(c) => Ok(FieldValue::Text(c.to_string())),
-            Value::Bool(b) => Ok(FieldValue::Bool(b.clone())),
+            Value::Bool(b) => Ok(FieldValue::Bool(*b)),
             Value::Procedure { .. } => Err(Errors::FieldConversionError(
                 "Attempted to convert a Scheme procedure to a FieldValue variant".to_string(),
             )),
@@ -59,9 +59,9 @@ impl Value {
 
     pub fn from_field_value(value: FieldValue) -> Self {
         match value {
-            FieldValue::Bool(b) => Value::Bool(b.clone()),
-            FieldValue::Integer(i) => Value::Integer(i.clone()),
-            FieldValue::Float(n) => Value::Float(n.clone()),
+            FieldValue::Bool(b) => Value::Bool(b),
+            FieldValue::Integer(i) => Value::Integer(i),
+            FieldValue::Float(n) => Value::Float(n),
             FieldValue::Text(t) => Value::Str(t.clone()),
         }
     }

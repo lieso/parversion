@@ -173,12 +173,7 @@ async fn get_user_prompt(
         .clone()
         .unwrap_or("Unknown".to_string());
 
-    let group = sample_random(
-        group,
-        read_lock!(normalization_context)
-            .context_sample_size
-            .clone(),
-    );
+    let group = sample_random(group, read_lock!(normalization_context).context_sample_size);
     let context_strings: Vec<String> = group
         .iter()
         .map(|context| {

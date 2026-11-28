@@ -32,7 +32,7 @@ impl Default for DevConfig {
     }
 }
 
-#[derive(Debug, Serialize, Deserialize)]
+#[derive(Default, Debug, Serialize, Deserialize)]
 pub struct Config {
     #[serde(default)]
     pub dev: DevConfig,
@@ -56,15 +56,6 @@ fn get_default_prompts_location() -> String {
         .to_string();
 
     format!("file://{}/prompts", current_dir)
-}
-
-impl Default for Config {
-    fn default() -> Self {
-        Config {
-            dev: DevConfig::default(),
-            reasoner: ReasonerConfig::default(),
-        }
-    }
 }
 
 impl Config {

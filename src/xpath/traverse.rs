@@ -427,7 +427,7 @@ pub fn traverse_using_xpath_predicate(
                 index
             );
             // XPath positions are 1-indexed
-            if *index < 1 || *index as usize > values.len() {
+            if *index < 1 || *index > values.len() {
                 log::info!(
                     "XPATH PREDICATE::Position {} - OUT OF BOUNDS (values.len={}), returning empty",
                     index,
@@ -436,7 +436,7 @@ pub fn traverse_using_xpath_predicate(
                 return Ok(vec![]);
             }
 
-            let selected = values.get(*index as usize - 1).cloned().unwrap();
+            let selected = values.get(*index - 1).cloned().unwrap();
             log::info!(
                 "XPATH PREDICATE::Position {} - MATCH found, selecting node {}",
                 index,
@@ -1026,7 +1026,7 @@ pub fn traverse_using_xpath_segment(
     } else {
         traverse_using_xpath_axis(
             Arc::clone(&normalization_context),
-            &value,
+            value,
             &xpath_segment.axis,
         )?
     };

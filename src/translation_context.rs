@@ -49,11 +49,7 @@ impl TranslationContext {
         self.source
             .iter()
             .chain(self.target.iter())
-            .map(|normalization_context| {
-                read_lock!(normalization_context)
-                    .context_sample_size
-                    .clone()
-            })
+            .map(|normalization_context| read_lock!(normalization_context).context_sample_size)
             .max()
             .unwrap()
     }

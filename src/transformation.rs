@@ -19,22 +19,20 @@ impl Transformation {
     pub fn transform(&self, data_node: Arc<DataNode>) -> Result<DataNode, Errors> {
         let mut fields = DataNodeFields::new();
 
-        let compiled = eval(&self.forward).map_err(|e| {
+        let compiled = eval(&self.forward).inspect_err(|_e| {
             log::error!(
                 "Failed to compile Scheme program during transformation: {:?}",
                 self.forward
             );
-            e
         })?;
 
         for value in data_node.fields.get(&self.field) {
             let arguments = vec![Value::from_field_value(value.clone())];
-            let transformed_value = apply(&compiled, arguments).map_err(|e| {
+            let transformed_value = apply(&compiled, arguments).inspect_err(|_e| {
                 log::error!(
                     "Failed to apply procedure when transforming value: {:?}",
                     self.forward
                 );
-                e
             })?;
 
             let out = transformed_value.to_field_value()?;
@@ -54,22 +52,20 @@ impl Transformation {
     pub fn inverse_transform(&self, data_node: Arc<DataNode>) -> Result<DataNode, Errors> {
         let mut fields = DataNodeFields::new();
 
-        let compiled = eval(&self.inverse).map_err(|e| {
+        let compiled = eval(&self.inverse).inspect_err(|_e| {
             log::error!(
                 "Failed to compile Scheme program during inverse transformation: {:?}",
                 self.inverse
             );
-            e
         })?;
 
         for value in data_node.fields.get(&self.image) {
             let arguments = vec![Value::from_field_value(value.clone())];
-            let transformed_value = apply(&compiled, arguments).map_err(|e| {
+            let transformed_value = apply(&compiled, arguments).inspect_err(|_e| {
                 log::error!(
                     "Failed to apply procedure when transforming value: {:?}",
                     self.inverse
                 );
-                e
             })?;
 
             let out = transformed_value.to_field_value()?;

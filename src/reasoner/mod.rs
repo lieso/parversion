@@ -344,7 +344,7 @@ async fn get_system_prompt<R: Reasoner>(
 
     Err(ReasonerErrors::UnavailableSystemPrompt(format!(
         "Expected a {} system prompt in the prompts directory",
-        name.to_string()
+        name
     ))
     .into())
 }

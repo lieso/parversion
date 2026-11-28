@@ -1,5 +1,6 @@
 use std::sync::Mutex;
 
+#[derive(Default)]
 pub struct Diagnostics {
     pub logs: Mutex<String>,
 }

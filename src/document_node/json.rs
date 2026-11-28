@@ -53,7 +53,7 @@ impl Json {
                 Some(f) => FieldValue::Float(f),
                 None => FieldValue::Text(n.to_string()),
             },
-            Value::Bool(b) => FieldValue::Bool(b.clone()),
+            Value::Bool(b) => FieldValue::Bool(*b),
             Value::Null => FieldValue::Text("null".to_string()),
             other => FieldValue::Text(other.to_string()),
         }
