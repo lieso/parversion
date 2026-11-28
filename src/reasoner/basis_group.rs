@@ -35,7 +35,7 @@ pub async fn basis_group<R: Reasoner>(
     let system_prompt =
         get_system_prompt(reasoner, document_lineage, PromptName::BasisGroup).await?;
 
-    let user_prompt = get_user_prompt(Arc::clone(&normalization_context), group).await?;
+    let user_prompt = get_user_prompt(reasoner, Arc::clone(&normalization_context), group).await?;
     let schema = serde_json::to_value(schemars::schema_for!(BasisGroupResponse))
         .expect("Failed to serialise BasisGroupResponse schema");
     let capability = Capability::Fast;
@@ -93,23 +93,19 @@ pub async fn basis_group<R: Reasoner>(
     }
 }
 
-async fn get_user_prompt(
+async fn get_user_prompt<R: Reasoner>(
+    reasoner: &R,
     normalization_context: Arc<RwLock<NormalizationContext>>,
     group: Vec<Arc<Context>>,
 ) -> Result<String, Errors> {
+    let group = sample_most_different(reasoner, Arc::clone(&normalization_context), group).await?;
     let context_strings: Vec<String> = group
         .iter()
         .map(|context| {
             context.generate_context_string_basis_group(Arc::clone(&normalization_context))
         })
         .collect::<Result<Vec<String>, Errors>>()?;
-    let samples = sample_random(
-        context_strings,
-        read_lock!(normalization_context)
-            .context_sample_size
-            .clone(),
-    );
-    let merged_samples = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
+    let merged_samples = context_strings.join("\n\n---SNIPPET SEPARATOR---\n\n");
 
     Ok(format!(
         r##""
@@ -118,4 +114,79 @@ async fn get_user_prompt(
 "##,
         merged_samples
     ))
+}
+
+async fn sample_most_different<R: Reasoner>(
+    reasoner: &R,
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    group: Vec<Arc<Context>>,
+) -> Result<Vec<Arc<Context>>, Errors> {
+    let sample_size = {
+        let lock = read_lock!(normalization_context);
+        lock.context_sample_size
+    };
+
+    if group.len() <= sample_size {
+        return Ok(group);
+    }
+
+    let data: Vec<String> = group
+        .iter()
+        .map(|context| {
+            context
+                .data_node
+                .fields
+                .iter()
+                .next()
+                .map(|(_key, value)| value.to_string())
+                .unwrap_or_default()
+        })
+        .collect();
+
+    let (embeddings, _metadata) = reasoner.embed(data).await?;
+    let n = group.len();
+
+    let unit: Vec<Vec<f32>> = embeddings
+        .iter()
+        .map(|v| {
+            let norm = v
+                .iter()
+                .map(|x| x * x)
+                .sum::<f32>()
+                .sqrt()
+                .max(f32::EPSILON);
+            v.iter().map(|x| x / norm).collect()
+        })
+        .collect();
+
+    let dot =
+        |a: usize, b: usize| -> f32 { unit[a].iter().zip(&unit[b]).map(|(x, y)| x * y).sum() };
+
+    let mut max_sim = vec![f32::NEG_INFINITY; n];
+    let mut picked: Vec<usize> = Vec::with_capacity(sample_size);
+
+    let mut next = sample_random((0..n).collect(), n)[0];
+
+    loop {
+        picked.push(next);
+        if picked.len() == sample_size {
+            break;
+        }
+        for i in 0..n {
+            let s = dot(i, next);
+            if s > max_sim[i] {
+                max_sim[i] = s;
+            }
+        }
+        next = (0..n)
+            .filter(|i| !picked.contains(i))
+            .min_by(|&a, &b| {
+                max_sim[a]
+                    .partial_cmp(&max_sim[b])
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .expect("sample_size < group.len() guarantees an unchosen candidate remains");
+    }
+
+    Ok(picked.into_iter().map(|i| group[i].clone()).collect())
 }
