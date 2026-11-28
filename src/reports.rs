@@ -75,7 +75,7 @@ pub async fn report_basis_fields(
             (contexts_with_field as f64 / meta_context.contexts.len() as f64) * 100.0
         };
 
-        println!("{}{}{}", CYAN, "-----------------------------------------------------------------------------------------------------", RESET);
+        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
         println!("{}--- Field [{}] ---{}", CYAN, field.name, RESET);
         println!("{}  id: {}{}", CYAN, field.id.to_string(), RESET);
         println!(
@@ -91,7 +91,7 @@ pub async fn report_basis_fields(
             CYAN, field.acyclic_subgraph_hash, RESET
         );
         println!("{}  prompts: {:?}{}", CYAN, field.metadata.prompts, RESET);
-        println!("{}{}{}", CYAN, "-----------------------------------------------------------------------------------------------------", RESET);
+        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
     }
 
     println!();
@@ -150,14 +150,14 @@ pub async fn report_basis_groups(
             .map(|v| v.as_slice())
             .unwrap_or(&[]);
 
-        println!("{}{}{}", MAGENTA, "-----------------------------------------------------------------------------------------------------", RESET);
+        println!("{}-----------------------------------------------------------------------------------------------------{}", MAGENTA, RESET);
         println!("{}--- Group [{}] ---{}", MAGENTA, lineage_desc, RESET);
         println!("{}  total contexts: {}{}", MAGENTA, contexts.len(), RESET);
         println!(
             "{}  prompts: {:?}{}",
             MAGENTA, group.metadata.prompts, RESET
         );
-        println!("{}{}{}", MAGENTA, "-----------------------------------------------------------------------------------------------------", RESET);
+        println!("{}-----------------------------------------------------------------------------------------------------{}", MAGENTA, RESET);
 
         for (i, context) in contexts.iter().enumerate() {
             let fields: Vec<String> = context
@@ -259,7 +259,7 @@ pub async fn report_basis_nodes(
         println!("{}=== {} ({}) ==={}", GREEN, title, entries.len(), RESET);
 
         for (basis_node, contexts) in entries {
-            println!("{}{}{}", GREEN, "-----------------------------------------------------------------------------------------------------", RESET);
+            println!("{}-----------------------------------------------------------------------------------------------------{}", GREEN, RESET);
             println!(
                 "{}--- Node [{}] ---{}",
                 GREEN,
@@ -282,7 +282,7 @@ pub async fn report_basis_nodes(
                 "{}  prompts: {:?}{}",
                 GREEN, basis_node.metadata.prompts, RESET
             );
-            println!("{}{}{}", GREEN, "-----------------------------------------------------------------------------------------------------", RESET);
+            println!("{}-----------------------------------------------------------------------------------------------------{}", GREEN, RESET);
 
             for (ctx_idx, context) in contexts.iter().take(20).enumerate() {
                 println!("{}  [Context {}]{}", GREEN, ctx_idx + 1, RESET);
@@ -374,7 +374,7 @@ pub async fn report_basis_networks(
     for network in basis_networks {
         let parent = Arc::new(RwLock::new(GraphNode::detached()));
 
-        println!("{}{}{}", CYAN, "-----------------------------------------------------------------------------------------------------", RESET);
+        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
         println!(
             "{}--- Network [{}] ---{}",
             CYAN,
@@ -394,7 +394,7 @@ pub async fn report_basis_networks(
             RESET
         );
         println!("{}  shape: {:?}{}", CYAN, network.shape, RESET);
-        println!("{}{}{}", CYAN, "-----------------------------------------------------------------------------------------------------", RESET);
+        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
 
         for (t_idx, traversal) in network.traversals.iter().enumerate() {
             println!(
@@ -602,7 +602,7 @@ pub async fn report_basis_graph(
     };
 
     println!("{}=== Basis Graph Report ==={}", YELLOW, RESET);
-    println!("{}{}{}", YELLOW, "-----------------------------------------------------------------------------------------------------", RESET);
+    println!("{}-----------------------------------------------------------------------------------------------------{}", YELLOW, RESET);
     println!("{}  id: {}{}", YELLOW, basis_graph.id.to_string(), RESET);
     println!("{}  name: {:?}{}", YELLOW, basis_graph.name, RESET);
     println!(
@@ -625,7 +625,7 @@ pub async fn report_basis_graph(
         "{}  prompts: {:?}{}",
         YELLOW, basis_graph.metadata.prompts, RESET
     );
-    println!("{}{}{}", YELLOW, "-----------------------------------------------------------------------------------------------------", RESET);
+    println!("{}-----------------------------------------------------------------------------------------------------{}", YELLOW, RESET);
 
     let mut stack: Vec<(Arc<RwLock<BasisGraphNode>>, usize)> = basis_graph
         .graph_roots
@@ -752,7 +752,7 @@ pub async fn report_translation_nodes(
     );
 
     for (id, translation_node) in &translation_nodes {
-        println!("{}{}{}", RED, "-----------------------------------------------------------------------------------------------------", RESET);
+        println!("{}-----------------------------------------------------------------------------------------------------{}", RED, RESET);
         println!("{}--- Node [{}] ---{}", RED, id.to_string(), RESET);
         println!(
             "{}  transformations: {} count{}",
@@ -796,7 +796,7 @@ pub async fn report_translated_graph(
     };
 
     println!("{}=== Translated Graph Report ==={}", ORANGE, RESET);
-    println!("{}{}{}", ORANGE, "-----------------------------------------------------------------------------------------------------", RESET);
+    println!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
     println!(
         "{}  contexts: {}{}",
         ORANGE,
@@ -815,7 +815,7 @@ pub async fn report_translated_graph(
         read_lock!(translated.graph_root).id.to_string(),
         RESET
     );
-    println!("{}{}{}", ORANGE, "-----------------------------------------------------------------------------------------------------", RESET);
+    println!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
 
     let format = DocumentFormat {
         format_type: DocumentType::Json,
