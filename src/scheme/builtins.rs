@@ -3,6 +3,20 @@ use std::cmp::Ordering;
 use super::errors::Errors;
 use super::Value;
 
+pub fn quotient(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 2)?;
+    let a = expect_int(&values[0])?;
+    let b = expect_int(&values[1])?;
+
+    if b == 0 {
+        return Err(Errors::DivideByZero);
+    }
+
+    // checked_div truncates toward zero, as R7RS quotient requires.
+    // It returns None for i64::MIN / -1, which overflows.
+    a.checked_div(b).map(Value::Integer).ok_or(Errors::Overflow)
+}
+
 pub fn string_ci_equals(values: Vec<Value>) -> Result<Value, Errors> {
     let folded = values
         .iter()

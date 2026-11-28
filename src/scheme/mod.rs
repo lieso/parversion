@@ -211,6 +211,7 @@ fn eval_expr(expr: &Expr, frame: &Arc<Frame>) -> Result<Value, Errors> {
                 "memv" => memv(values)?,
                 "member" => member(values)?,
                 "length" => length(values)?,
+                "quotient" => quotient(values)?,
                 _ => return Err(Errors::UnboundSymbol(name.to_string())),
             }
         }

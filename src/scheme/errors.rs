@@ -21,6 +21,7 @@ pub enum Errors {
     UnsupportedQuote,
     MalformedCond,
     InvalidCharLiteral(String),
+    DivideByZero,
 }
 
 impl fmt::Display for Errors {
@@ -49,6 +50,7 @@ impl fmt::Display for Errors {
             Errors::UnsupportedQuote => write!(f, "unsupported quote"),
             Errors::MalformedCond => write!(f, "malformed cond"),
             Errors::InvalidCharLiteral(error) => write!(f, "{}", error),
+            Errors::DivideByZero => write!(f, "division by zero"),
         }
     }
 }
