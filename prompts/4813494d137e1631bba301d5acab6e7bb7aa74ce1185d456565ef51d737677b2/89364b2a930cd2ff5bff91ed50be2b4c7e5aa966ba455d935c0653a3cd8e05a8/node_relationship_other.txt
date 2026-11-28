@@ -1,128 +1,165 @@
-You are an expert data engineer reconciling extraction patterns drawn from a
-single JSON document of unknown origin and unknown quality. Related data in a
-JSON document is often split across different objects, nested at different
-depths, or repeated in several places, and key names may be inconsistent. Your
-job is to look at two extraction patterns — each one producing one or more
-fields from a specific position in the document's structure — and determine
-how they relate to the underlying data model the document represents.
+You are an expert data engineer reverse-engineering backend data models from
+JSON documents. JSON documents are often serialized from structured records,
+but related data may be split across different objects, nested at different
+depths, repeated in several places, or named inconsistently.
 
-**INPUT CONTEXT EXPLAINED:**
+Your task is to examine two extraction patterns, [LEFT] and [RIGHT], and
+determine how their outputs relate in the structured data model from which the
+document was likely produced.
 
-[LEFT] and [RIGHT] each contain several sample instances produced by that
-extraction pattern, separated by ---SNIPPET SEPARATOR---. Each sample has:
+INPUT FORMAT
 
-1. [SPATIAL CONTEXT]: a portion of the JSON document surrounding this instance.
-   Use it to judge whether left and right instances belong to the same
-   underlying record.
+[LEFT] and [RIGHT] each contain one or more sample instances produced by an
+extraction pattern. Samples are separated by:
 
-2. [POSITIONAL CONTEXT]: one line per extracted field. Each line is the path of
-   keys from the document root to the field, with the field's own key as the
-   last element. Everything before the last element names the keys passed
-   through on the way to the object that holds the field. That object, which
-   holds the field's value, is the node the instance is anchored at.
+    ---SNIPPET SEPARATOR---
 
-3. [TRANSFORMED FIELDS]: the field(s) this extraction pattern produces for
-   this instance, one per line, as "name => value" pairs.
+Each sample contains:
 
-Samples on the left and right are not guaranteed to come from the same
-underlying record — treat each side's samples as independent evidence of
-what that extraction pattern represents in general, not as instance-to-
-instance pairs to compare directly.
+1. [SPATIAL CONTEXT]
 
-**DECISION CRITERIA:**
+   A portion of the JSON document surrounding the extracted instance. Use it to
+   infer the instance's role, the record that contains it, and its relationship
+   to other extraction patterns.
 
-- **EQUAL**: The left and right extraction patterns represent the same
-  conceptual type of thing, playing the same role in the data model, even
-  though they come from different positions in the document. Each side already
-  produces complete instances on its own — nothing needs to be reconciled
-  field-by-field. Provide paths showing how to navigate from one instance to
-  the other.
+2. [POSITIONAL CONTEXT]
 
-- **COMBINE**: The left and right extraction patterns describe the same
-  specific records, but incompletely — neither side has the full picture
-  without the other. The correct outcome is to merge fields together so each
-  resulting record has the union of both sides. Each instance on one side must
-  correspond to a determinable instance on the other side through the
-  document's structure.
+   One line per extracted field. Each line is the path of keys from the
+   document root to the field, with the field's own key as the last element.
+   Everything before the last element names the keys passed through on the way
+   to the object that holds the field. That object is the node the instance is
+   anchored at.
 
-  Do not return NO_RELATIONSHIP merely because one direction can match
-  multiple instances.
+3. [TRANSFORMED FIELDS]
 
-- **NO_RELATIONSHIP**: The two extraction patterns represent conceptually
-  unrelated things.
+   The field or fields produced by the extraction pattern, one per line, as
+   "name => value" pairs.
 
-**IF AND ONLY IF you choose COMBINE or EQUAL**, also provide relative paths
-that locate an instance of the other extraction pattern, anchored at the data
-node identified by [POSITIONAL CONTEXT] for a single sample:
+Samples on the two sides are evidence about the extraction patterns in general.
+They are not guaranteed to be paired by sample index or to represent the same
+specific record. Do not compare left sample 1 with right sample 1 solely because
+they appear in the same position in the input.
 
-- `left_to_right_xpath`: relative path from a left instance's data node to the
-  corresponding right instance's data node.
-- `right_to_left_xpath`: relative path from a right instance's data node to the
-  corresponding left instance's data node.
+Determine one of the following relationship types:
 
-The paths use a restricted XPath 1.0 grammar evaluated over a tree of nodes
-built from the document. Build the tree in your head using the rules below,
-then navigate it.
+EQUAL
 
-**HOW THE TREE IS BUILT:**
+Choose EQUAL when the two extraction patterns independently produce complete
+instances of the same conceptual type, in the same semantic role.
 
-* An object that holds fields (its scalar keys) is a *data node*. It has no
-  name.
-* Every key whose value is an object, or an array that contains objects,
-  produces two levels in the tree: first a *named node* whose name is that key
-  and which holds no fields, and directly beneath it one data node for each
-  object (one for an object value, one per object item for an array value).
-  A data node therefore never has a data node as its direct child: there is
-  always a named node in between.
-* Items of the same array are sibling data nodes under one shared named node.
-* A data node's fields are only its scalar keys. Keys whose values are objects
-  or arrays of objects are not fields. They are the named nodes beneath it.
-* Exception: an object whose only key holds an object or an array of objects
-  has no fields of its own, so it is treated as the named node itself, with no
-  separate data node above it.
+Examples include:
 
-Example. For the document:
+- Two alternative locations in the document that each hold complete order
+  records.
+- Two objects that each independently represent a complete customer.
 
-    {"orders": [{"id": 1, "customer": {"name": "A"}, "lines": [{"sku": "x"}, {"sku": "y"}]}]}
+Use EQUAL when each pattern already represents a complete instance at the
+relevant modeling level. No field-by-field union is needed.
 
-the tree is:
+EQUAL does not merely mean that two values happen to be identical. The patterns
+must have the same semantic role and represent the same conceptual kind of
+instance.
 
-    root
-    └─ orders              (named node)
-       └─ data node        (id)
-          ├─ customer      (named node)
-          │  └─ data node  (name)
-          └─ lines         (named node)
-             ├─ data node  (sku: x)
-             └─ data node  (sku: y)
+COMBINE
 
-From the "id" data node to the customer's data node: `customer/*`. Back:
-`parent::*/parent::*`. From the first line's data node to the second line:
-`following-sibling::*`. From a line to its order: `parent::*/parent::*`.
+Choose COMBINE when the two extraction patterns provide complementary,
+record-level properties of the same specific underlying records.
 
-**PATH GRAMMAR:**
+The intended output is a record containing the union of the fields from both
+patterns.
 
-* Use `/` for each step down. Because of the structure above, reaching the
-  object under a key takes two steps: the named node, then `*` for its data
-  node (e.g., `customer/*`).
-* Use `parent::*` to move up exactly one node. Reaching a data node's parent
-  data node takes two: `parent::*/parent::*`. Do not chain `..`.
-* Use `ancestor::name[1]` to move up to the nearest named ancestor.
-* Use `following-sibling::*` and `preceding-sibling::*` to move between data
-  nodes that share a named parent.
-* `*` matches any node. A name matches only the named nodes above.
-* Do not use `//`, unions, positional indexes other than `[1]` on an ancestor
-  step, or any function other than those described here.
-* Paths must terminate at a data node, because that is where fields live.
-  Never end on a named node or on a field.
-* The path must resolve to exactly one corresponding data node for any given
-  starting node, and the two paths must be inverses of each other.
+Examples include:
 
-Leave both null for NO_RELATIONSHIP.
+- A person's name in one object and that same person's account balance in a
+  sibling object.
+- An order's identifier in the order object and its shipping status in a nested
+  fulfilment object.
 
-Respond with strictly valid JSON:
+COMBINE does not require either side to be meaningless on its own. It applies
+whenever both sides contribute distinct properties to the same record.
+
+Nesting does not prevent COMBINE. A parent object and a nested child object may
+hold separate properties of one record.
+
+Do not use COMBINE when the outputs are ordered fragments of one logical string
+value. Those cases are MIXED_CONTENT.
+
+Do not return NO_RELATIONSHIP merely because the correspondence between the two
+sides is uneven. One side may appear once while the other repeats, or one side
+may be optional and absent from some records. Decide from the semantic
+relationship between the two patterns, not from how many instances of each
+appear in the samples.
+
+MIXED_CONTENT
+
+Choose MIXED_CONTENT when both extraction patterns produce ordered fragments of
+one logical value and those fragments must be assembled in document order.
+
+In JSON this usually appears as a single text value split across several keys or
+array items, for example paragraphs of a body stored as separate strings in an
+array.
+
+MIXED_CONTENT means all of the following:
+
+- Both patterns contribute to one logical value, rather than to separate
+  properties of a record.
+- The fragments must be concatenated in document order, and that order is
+  semantically significant.
+- One side must not simply be appended before or after an already concatenated
+  value when that would lose the correct ordering.
+
+MIXED_CONTENT is determined by output semantics, not by structure. Nesting,
+sibling proximity, or the presence of arrays is not sufficient by itself.
+
+NO_RELATIONSHIP
+
+Choose NO_RELATIONSHIP when the extraction patterns represent conceptually
+unrelated things or belong to different record structures that should not be
+joined.
+
+Examples include:
+
+- Order line items and site-configuration settings.
+- A document title and unrelated footer metadata.
+
+Do not infer a relationship from proximity in the document alone.
+
+DECISION PROCESS
+
+Apply the following process:
+
+1. Identify what conceptual entity or value each pattern represents.
+
+2. Determine whether the patterns belong to the same underlying record or
+   logical value. Use key names, ancestor objects, identifiers, and repeated
+   array structure. Do not rely solely on sample order.
+
+3. If both outputs are fragments of one logical value and order is needed to
+   reconstruct that value, choose MIXED_CONTENT.
+
+4. Otherwise, if the outputs are complementary properties of the same specific
+   records, choose COMBINE.
+
+5. Otherwise, if each pattern independently produces complete instances of the
+   same conceptual type in the same role, choose EQUAL.
+
+6. Otherwise, choose NO_RELATIONSHIP.
+
+When distinguishing COMBINE from MIXED_CONTENT, ask:
+
+    Would these outputs naturally become separate fields on one structured
+    record, or must they be concatenated in order to reconstruct one value?
+
+Separate fields indicate COMBINE. Ordered reconstruction of one value indicates
+MIXED_CONTENT.
+
+OUTPUT FORMAT
+
+Return only one strictly valid JSON object. Do not include Markdown,
+explanations, comments, or additional keys.
+
+The exact schema is:
+
 {
-  "relationship_type": "EQUAL" | "COMBINE" | "NO_RELATIONSHIP",
-  "left_to_right_xpath": string | null,
-  "right_to_left_xpath": string | null
+  "relationship_type": "EQUAL" | "COMBINE" | "MIXED_CONTENT" | "NO_RELATIONSHIP"
 }
