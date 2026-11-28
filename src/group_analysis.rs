@@ -441,7 +441,7 @@ async fn generate_cyclic_basis_groups<P: Provider, R: Reasoner>(
 }
 
 #[async_recursion]
-async fn generate_indexed_basis_groups<P: Provider, R: Reasoner>(
+async fn generate_indexed_basis_groups<P, R>(
     provider: Arc<P>,
     reasoner: Arc<R>,
     normalization_context: Arc<RwLock<NormalizationContext>>,
@@ -452,7 +452,11 @@ async fn generate_indexed_basis_groups<P: Provider, R: Reasoner>(
     depth: usize,
     options: Options,
     stage_context: StageContext,
-) -> Result<Vec<BasisGroup>, Errors> {
+) -> Result<Vec<BasisGroup>, Errors>
+where
+    P: Provider,
+    R: Reasoner,
+{
     let maybe_basis_groups = {
         if !options.regenerate {
             provider
