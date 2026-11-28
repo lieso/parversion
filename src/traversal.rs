@@ -39,12 +39,9 @@ impl Traversal {
             NodeRelationshipType::Combine { traversal } => Ok(traversal),
             NodeRelationshipType::MixedContent { traversal } => Ok(traversal),
             NodeRelationshipType::Equal { traversal } => Ok(traversal),
-            NodeRelationshipType::NoRelationship => {
-                Err(Errors::UnexpectedError(
-                    "Attempting to create a Traversal from a NoRelationship relationship"
-                        .to_string(),
-                ))
-            }
+            NodeRelationshipType::NoRelationship => Err(Errors::UnexpectedError(
+                "Attempting to create a Traversal from a NoRelationship relationship".to_string(),
+            )),
         }
     }
 }

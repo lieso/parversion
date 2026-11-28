@@ -34,7 +34,6 @@ macro_rules! xlog {
         }
     }};
 }
-pub(crate) use xlog;
 
 #[derive(Serialize, Deserialize, Clone, Debug, Hash, Eq, PartialEq)]
 pub struct XPath {

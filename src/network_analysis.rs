@@ -108,7 +108,7 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
 
     let mut node_relationships: Vec<Arc<NodeRelationship>> = Vec::new();
 
-    for (index, comparisons) in unique_comparisons.chunks(100).enumerate() {
+    for comparisons in unique_comparisons.chunks(100) {
         let mut handles = Vec::new();
 
         for comparison in comparisons {

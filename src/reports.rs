@@ -3,7 +3,6 @@ use std::sync::{Arc, RwLock};
 
 use crate::basis_graph::BasisGraphNode;
 use crate::basis_network::BasisNetwork;
-use crate::basis_node::BasisNode;
 use crate::document::{Document, DocumentType};
 use crate::document_format::DocumentFormat;
 use crate::graph_node::GraphNode;
@@ -398,7 +397,10 @@ pub async fn report_basis_networks(
         println!("{}{}{}", CYAN, "-----------------------------------------------------------------------------------------------------", RESET);
 
         for (t_idx, traversal) in network.traversals.iter().enumerate() {
-            println!("{} traversal metadata: {:?}{}", CYAN, traversal.metadata, RESET);
+            println!(
+                "{} traversal metadata: {:?}{}",
+                CYAN, traversal.metadata, RESET
+            );
 
             let (Some(left), Some(right)) = (
                 &traversal.left_basis_lineage,
@@ -465,7 +467,7 @@ pub async fn report_basis_networks(
                     }
                 };
 
-                for (s_idx, source) in candidates.choose_multiple(&mut rng, 5).enumerate() {
+                for (s_idx, source) in candidates.sample(&mut rng, 5).enumerate() {
                     println!(
                         "{}      [Sample {}] BEFORE traversal:{}",
                         CYAN,

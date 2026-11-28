@@ -4,12 +4,10 @@ use std::sync::{Arc, RwLock};
 
 use super::sampling::sample_random;
 use crate::basis_node::BasisNode;
-use crate::graph_node::Graph;
 use crate::node_relationship::{NodeRelationship, NodeRelationshipType};
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
 use crate::traversal::{Traversal, TraversalKind, TraversalMetadata};
-use crate::xpath::XPath;
 
 #[derive(Deserialize, Serialize, JsonSchema, Debug)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
@@ -164,11 +162,12 @@ pub async fn node_relationship_self<R: Reasoner>(
                         left_basis_lineage: Some(node.lineage.clone()),
                         right_basis_lineage: Some(node.lineage.clone()),
                         kind: TraversalKind::XPath {
-                            xpath_ltr, xpath_rtl
+                            xpath_ltr,
+                            xpath_rtl,
                         },
                         metadata: TraversalMetadata {
                             prompts: Vec::new(),
-                        }
+                        },
                     };
 
                     NodeRelationship {
@@ -217,7 +216,7 @@ pub async fn node_relationship_other<R: Reasoner>(
     let left_contexts: Vec<Arc<Context>> = basis_node_contexts.get(&left.id).unwrap().to_vec();
     let right_contexts: Vec<Arc<Context>> = basis_node_contexts.get(&right.id).unwrap().to_vec();
 
-    let mut user_prompt = get_user_prompt_other(
+    let user_prompt = get_user_prompt_other(
         Arc::clone(&normalization_context),
         left.clone(),
         &left_contexts,
@@ -275,7 +274,7 @@ pub async fn node_relationship_other<R: Reasoner>(
                 Arc::clone(&right),
             )
             .await?;
-        
+
         let reasoner_metadata = ReasonerMetadata {
             tokens: reasoner_metadata.tokens + traversal_metadata.tokens,
             prompts: [reasoner_metadata.prompts, traversal_metadata.prompts].concat(),
@@ -290,7 +289,9 @@ pub async fn node_relationship_other<R: Reasoner>(
                 RelationshipTypeResponse::NoRelationship => unreachable!(),
                 RelationshipTypeResponse::Combine => NodeRelationshipType::Combine { traversal },
                 RelationshipTypeResponse::Equal => NodeRelationshipType::Equal { traversal },
-                RelationshipTypeResponse::MixedContent => NodeRelationshipType::MixedContent { traversal },
+                RelationshipTypeResponse::MixedContent => {
+                    NodeRelationshipType::MixedContent { traversal }
+                }
             },
         };
 

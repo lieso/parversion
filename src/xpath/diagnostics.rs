@@ -1,7 +1,5 @@
 use std::sync::Mutex;
 
-use crate::prelude::*;
-
 pub struct Diagnostics {
     pub logs: Mutex<String>,
 }

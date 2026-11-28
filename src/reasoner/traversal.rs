@@ -6,9 +6,7 @@ use super::sampling::sample_random;
 use crate::basis_node::BasisNode;
 use crate::graph_node::Graph;
 use crate::prelude::*;
-use crate::reasoner::{
-    get_system_prompt, Capability, PromptName, Reasoner, ReasonerErrors, ReasonerMetadata,
-};
+use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
 use crate::traversal::{Traversal, TraversalKind, TraversalMetadata};
 use crate::xpath::{Diagnostics as XPathDiagnostics, XPath};
 
@@ -166,7 +164,7 @@ async fn determine_traversal<R: Reasoner>(
         },
         metadata: TraversalMetadata {
             prompts: vec![metadata.prompt_hash.clone()],
-        }
+        },
     };
 
     Ok((traversal, reasoner_metadata))
@@ -215,7 +213,6 @@ fn generate_feedback(
         xpath: &XPath,
         direction_from: &str,
         basis_node: Arc<BasisNode>,
-        expected_basis_node: Arc<BasisNode>,
     ) -> Result<(), Errors> {
         let meta_context = {
             let lock = read_lock!(normalization_context);
@@ -319,7 +316,6 @@ fn generate_feedback(
         &xpath_ltr,
         "LEFT",
         Arc::clone(&left),
-        Arc::clone(&right),
     )?;
 
     feedback.push_str("===TESTING RIGHT TO LEFT XPATH:===\n");
@@ -332,7 +328,6 @@ fn generate_feedback(
         &xpath_rtl,
         "RIGHT",
         Arc::clone(&right),
-        Arc::clone(&left),
     )?;
 
     Ok(feedback)

@@ -128,7 +128,7 @@ async fn resolve_basis_graph<P: Provider, R: Reasoner>(
                     },
                     metadata: TraversalMetadata {
                         prompts: Vec::new(),
-                    }
+                    },
                 };
 
                 let child = Arc::new(RwLock::new(BasisGraphNode {
