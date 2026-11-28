@@ -256,7 +256,7 @@ fn generate_feedback(
             if target_graph_nodes.is_empty() {
                 feedback.push_str("XPath did not find any nodes\n");
             } else {
-                feedback.push_str(&format!("[XPATH TRAVERSAL RESULT]\n"));
+                feedback.push_str("[XPATH TRAVERSAL RESULT]\n");
                 feedback.push_str(&format!(
                     "**XPath traversal found {} node(s)**\n",
                     target_graph_nodes.len()

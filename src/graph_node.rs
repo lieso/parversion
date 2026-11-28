@@ -243,7 +243,7 @@ impl GraphNode {
                 let document_node = read_lock!(context.document_node);
 
                 let predicate = {
-                    if lock.parents.len() > 0 {
+                    if !lock.parents.is_empty() {
                         let position = lock.index_in_parent_by_type(meta_context).unwrap();
 
                         if position > 0 {
@@ -270,7 +270,7 @@ impl GraphNode {
 
         let final_segment = {
             let position = {
-                if self.parents.len() > 0 {
+                if !self.parents.is_empty() {
                     let pos = self.index_in_parent_by_type(meta_context).unwrap();
                     if pos > 0 {
                         Some(XPathPredicate::Position(pos + 1))

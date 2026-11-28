@@ -98,7 +98,7 @@ pub fn resolve_context_groups(
                     write_lock!(context_to_group).insert(context.id.clone(), basis_group.clone());
                     break;
                 } else {
-                    depth = depth + 1;
+                    depth += 1;
                 }
             }
         }

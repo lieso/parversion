@@ -352,9 +352,7 @@ async fn get_user_prompt_other(
 
     let samples = sample_random(
         left_context_strings,
-        read_lock!(normalization_context)
-            .context_sample_size
-            .clone(),
+        read_lock!(normalization_context).context_sample_size,
     );
     let left_context_string = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
 
@@ -370,9 +368,7 @@ async fn get_user_prompt_other(
 
     let samples = sample_random(
         right_context_strings,
-        read_lock!(normalization_context)
-            .context_sample_size
-            .clone(),
+        read_lock!(normalization_context).context_sample_size,
     );
     let right_context_string = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
 

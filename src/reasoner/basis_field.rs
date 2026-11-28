@@ -118,9 +118,7 @@ async fn get_user_prompt(
         .collect::<Result<Vec<String>, Errors>>()?;
     let samples = sample_random(
         context_strings,
-        read_lock!(normalization_context)
-            .context_sample_size
-            .clone(),
+        read_lock!(normalization_context).context_sample_size,
     );
     let merged_samples = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
 

@@ -217,7 +217,7 @@ impl Provider for SqliteProvider {
 
             let groups: Vec<BasisGroup> = rows
                 .into_iter()
-                .filter_map(|data| data)
+                .flatten()
                 .map(deserialize)
                 .collect::<Result<_, _>>()?;
 
@@ -305,7 +305,7 @@ impl Provider for SqliteProvider {
 
             let groups: Vec<BasisGroup> = rows
                 .into_iter()
-                .filter_map(|data| data)
+                .flatten()
                 .map(deserialize)
                 .collect::<Result<_, _>>()?;
 

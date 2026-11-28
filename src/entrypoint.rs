@@ -348,7 +348,7 @@ async fn parse_document(raw_document: &str) -> Result<(String, MetadataPartial),
             }
             "lineage" => {
                 log::debug!("lineage={}", value);
-                partial.lineage = Some(Hash::from_str(&value));
+                partial.lineage = Some(Hash::from_str(value));
             }
             _ => return Err(Errors::UnexpectedParameter(key.to_string())),
         }
