@@ -364,6 +364,7 @@ fn parse_document_type(s: &str) -> Result<DocumentType, Errors> {
         "json" => Ok(DocumentType::Json),
         "html" => Ok(DocumentType::Html),
         "xml" => Ok(DocumentType::Xml),
+        "pdf" => Ok(DocumentType::Pdf),
         _ => Err(Errors::UnexpectedDocumentType),
     }
 }

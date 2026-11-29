@@ -25,6 +25,7 @@ pub enum DocumentType {
     JavaScript,
     Xml,
     Html,
+    Pdf,
 }
 
 impl fmt::Display for DocumentType {
@@ -35,6 +36,7 @@ impl fmt::Display for DocumentType {
             DocumentType::JavaScript => write!(f, "JavaScript"),
             DocumentType::Xml => write!(f, "Xml"),
             DocumentType::Html => write!(f, "Html"),
+            DocumentType::Pdf => write!(f, "Pdf"),
         }
     }
 }
@@ -160,6 +162,7 @@ impl Document {
             DocumentType::JavaScript => unimplemented!(),
             DocumentType::Xml => unimplemented!(),
             DocumentType::Html => Html::to_meta_context(&self.metadata, self.data.clone()),
+            DocumentType::Pdf => unimplemented!(),
         }
     }
 
@@ -180,6 +183,7 @@ impl Document {
                 DocumentType::Html => {
                     Html::from_meta_context(meta_context, render_ids, context_string_target_ids)?
                 }
+                DocumentType::Pdf => unimplemented!(),
             }
         };
 
@@ -210,6 +214,7 @@ impl Document {
                 DocumentType::JavaScript => unimplemented!(),
                 DocumentType::Xml => unimplemented!(),
                 DocumentType::Html => unimplemented!(),
+                DocumentType::Pdf => unimplemented!(),
             }
         };
 
@@ -262,6 +267,7 @@ impl Document {
             DocumentType::JavaScript => unimplemented!(),
             DocumentType::Xml => unimplemented!(),
             DocumentType::Html => unimplemented!(),
+            DocumentType::Pdf => unimplemented!(),
         }
     }
 
@@ -310,6 +316,7 @@ impl Document {
             DocumentType::JavaScript => unimplemented!(),
             DocumentType::Xml => unimplemented!(),
             DocumentType::Html => unimplemented!(),
+            DocumentType::Pdf => unimplemented!(),
         }
     }
 }
