@@ -53,7 +53,7 @@ pub async fn transformation<R: Reasoner>(
             image.clone(),
             description.clone(),
             contexts.clone(),
-            Capability::Capable,
+            Capability::Scheme,
         )
         .await?;
 

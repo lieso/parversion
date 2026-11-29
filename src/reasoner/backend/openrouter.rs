@@ -69,9 +69,9 @@ impl Reasoner for OpenRouterReasoner {
         let prompt_hash = Hash::from_str(&combined_prompt);
 
         let (model, effort) = match capability {
-            Capability::Fast => ("gpt-6-luna", Effort::Low),
-            Capability::Capable => ("gpt-6.2-sol", Effort::Medium),
-            Capability::Strong => ("gpt-6.2-astra", Effort::High),
+            Capability::Text => ("gpt-6-luna", Effort::Low),
+            Capability::Label => ("deepseek-v4.1-flash-1017", Effort::Low),
+            Capability::Classify => ("deepseek-v4.1-flash-1017", Effort::Low),
             Capability::XPath => ("claude-haiku-5.5", Effort::Xhigh),
             Capability::Scheme => ("claude-haiku-5.5", Effort::Xhigh),
         };

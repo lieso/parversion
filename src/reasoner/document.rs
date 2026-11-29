@@ -20,7 +20,7 @@ pub async fn generate_document_from_schema<R: Reasoner>(
     let user_prompt = schema;
     let response_schema = serde_json::to_value(schemars::schema_for!(SchemaInstanceResponse))
         .expect("Failed to serialise SchemaInstanceResponse schema");
-    let capability = Capability::Fast;
+    let capability = Capability::Text;
 
     log::debug!("");
     log::debug!("╔═══════════════════════════════════════════════════════════════╗");

@@ -30,7 +30,7 @@ pub async fn classify<R: Reasoner>(
     let user_prompt = meta_context.generate_context_string()?;
     let schema = serde_json::to_value(schemars::schema_for!(ClassificationResponse))
         .expect("Failed to serialise ClassificationResponse schema");
-    let capability = Capability::Fast;
+    let capability = Capability::Classify;
 
     log::debug!("");
     log::debug!("╔═══════════════════════════════════════════════════════════════╗");

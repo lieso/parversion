@@ -54,7 +54,7 @@ pub async fn basis_field<R: Reasoner>(
         get_user_prompt(Arc::clone(&normalization_context), group, candidate.clone()).await?;
     let schema = serde_json::to_value(schemars::schema_for!(BasisFieldResponse))
         .expect("Failed to serialise BasisFieldResponse schema");
-    let capability = Capability::Fast;
+    let capability = Capability::Classify;
 
     log::debug!("");
     log::debug!("╔═══════════════════════════════════════════════════════════════╗");

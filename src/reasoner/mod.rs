@@ -50,9 +50,9 @@ pub struct EmbeddingMetadata {
 
 #[derive(Debug)]
 pub enum Capability {
-    Fast,
-    Capable,
-    Strong,
+    Text,
+    Label,
+    Classify,
     XPath,
     Scheme,
 }

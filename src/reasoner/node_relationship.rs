@@ -94,7 +94,7 @@ pub async fn node_relationship_self<R: Reasoner>(
 
     let schema = serde_json::to_value(schemars::schema_for!(NodeRelationshipSelfResponse))
         .expect("Failed to serialise NodeRelationshipSelfResponse schema");
-    let capability = Capability::Fast;
+    let capability = Capability::Classify;
 
     log::debug!("");
     log::debug!("╔═══════════════════════════════════════════════════════════════╗");
@@ -224,7 +224,7 @@ pub async fn node_relationship_other<R: Reasoner>(
         &right_contexts,
     )
     .await?;
-    let capability = Capability::Fast;
+    let capability = Capability::Classify;
     let schema = serde_json::to_value(schemars::schema_for!(NodeRelationshipOtherResponse))
         .expect("Failed to serialise NodeRelationshipOtherResponse schema");
 

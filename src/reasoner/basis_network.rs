@@ -35,7 +35,7 @@ pub async fn basis_network<R: Reasoner>(
         get_user_prompt(Arc::clone(&normalization_context), basis_nodes.clone()).await?;
     let schema = serde_json::to_value(schemars::schema_for!(BasisNetworkResponse))
         .expect("Failed to serialize BasisNetworkResponse schema");
-    let capability = Capability::Fast;
+    let capability = Capability::Label;
 
     log::debug!("");
     log::debug!("╔═══════════════════════════════════════════════════════════════╗");

@@ -38,7 +38,7 @@ pub async fn basis_group<R: Reasoner>(
     let user_prompt = get_user_prompt(reasoner, Arc::clone(&normalization_context), group).await?;
     let schema = serde_json::to_value(schemars::schema_for!(BasisGroupResponse))
         .expect("Failed to serialise BasisGroupResponse schema");
-    let capability = Capability::Fast;
+    let capability = Capability::Classify;
 
     log::debug!("");
     log::debug!("╔═══════════════════════════════════════════════════════════════╗");

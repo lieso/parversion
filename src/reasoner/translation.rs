@@ -35,7 +35,7 @@ pub async fn translation<R: Reasoner>(
         left_contexts.clone(),
         right_field.clone(),
         right_contexts.clone(),
-        Capability::Fast,
+        Capability::Scheme,
     )
     .await?;
 
@@ -55,7 +55,7 @@ pub async fn translation<R: Reasoner>(
                 left_contexts.clone(),
                 right_field.clone(),
                 right_contexts.clone(),
-                Capability::Capable,
+                Capability::Scheme,
             )
             .await?;
 

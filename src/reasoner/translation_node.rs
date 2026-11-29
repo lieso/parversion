@@ -37,7 +37,7 @@ pub async fn translation_node<R: Reasoner>(
     let system_prompt = get_system_prompt(reasoner).await?;
     let schema = serde_json::to_value(schemars::schema_for!(TranslationNodeResponse))
         .expect("Failed to serialise TranslationNodeResponse schema");
-    let capability = Capability::Capable;
+    let capability = Capability::Classify;
     let user_prompt = get_user_prompt(
         Arc::clone(&translation_context),
         &left_contexts,
