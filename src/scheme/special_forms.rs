@@ -100,6 +100,20 @@ fn quote_datum(expr: &Expr) -> Result<Value, Errors> {
         ),
         Expr::Symbol(_) => return Err(Errors::UnsupportedQuote),
         Expr::Char(c) => Value::Char(*c),
+        Expr::DottedList(items, tail) => {
+            let mut acc = quote_datum(tail)?;
+            for item in items.iter().rev() {
+                let car = quote_datum(item)?;
+                acc = match acc {
+                    Value::List(mut rest) => {
+                        rest.insert(0, car);
+                        Value::List(rest)
+                    }
+                    tail => Value::Pair(Box::new(car), Box::new(tail)),
+                };
+            }
+            acc
+        }
     })
 }
 

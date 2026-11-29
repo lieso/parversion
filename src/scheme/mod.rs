@@ -23,6 +23,7 @@ pub enum Value {
     Char(char),
     Bool(bool),
     Procedure(Procedure),
+    Pair(Box<Value>, Box<Value>),
 }
 
 #[derive(Clone, Debug)]
@@ -53,6 +54,9 @@ impl Value {
             Value::Bool(b) => Ok(FieldValue::Bool(*b)),
             Value::Procedure { .. } => Err(Errors::FieldConversionError(
                 "Attempted to convert a Scheme procedure to a FieldValue variant".to_string(),
+            )),
+            Value::Pair(_, _) => Err(Errors::FieldConversionError(
+                "Attempted to convert a Scheme pair to a FieldValue variant".to_string(),
             )),
         }
     }
@@ -135,6 +139,7 @@ fn eval_expr(expr: &Expr, frame: &Arc<Frame>) -> Result<Value, Errors> {
             .cloned()
             .ok_or_else(|| Errors::UnboundSymbol(q.to_string()))?,
         Expr::Char(c) => Value::Char(*c),
+        Expr::DottedList(..) => return Err(Errors::UnexpectedDottedList),
         Expr::List(l) => {
             let Some((first, rest)) = l.split_first() else {
                 return Err(Errors::EmptyCall);
@@ -220,6 +225,7 @@ fn eval_expr(expr: &Expr, frame: &Arc<Frame>) -> Result<Value, Errors> {
                 "list-ref" => list_ref(values)?,
                 "char-upper-case?" => char_upper_case(values)?,
                 "char-lower-case?" => char_lower_case(values)?,
+                "assoc" => assoc(values)?,
                 _ => return Err(Errors::UnboundSymbol(name.to_string())),
             }
         }

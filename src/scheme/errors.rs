@@ -22,6 +22,7 @@ pub enum Errors {
     MalformedCond,
     InvalidCharLiteral(String),
     DivideByZero,
+    UnexpectedDottedList,
 }
 
 impl fmt::Display for Errors {
@@ -51,6 +52,7 @@ impl fmt::Display for Errors {
             Errors::MalformedCond => write!(f, "malformed cond"),
             Errors::InvalidCharLiteral(error) => write!(f, "{}", error),
             Errors::DivideByZero => write!(f, "division by zero"),
+            Errors::UnexpectedDottedList => write!(f, "unexpected dotted list"),
         }
     }
 }

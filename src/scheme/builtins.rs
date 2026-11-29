@@ -3,6 +3,24 @@ use std::cmp::Ordering;
 use super::errors::Errors;
 use super::Value;
 
+pub fn assoc(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 2)?;
+    let items = expect_list(&values[1])?;
+
+    for entry in items {
+        let key = match entry {
+            Value::Pair(key, _) => key.as_ref(),
+            Value::List(pair) => pair.first().ok_or(Errors::TypeMismatch)?,
+            _ => return Err(Errors::TypeMismatch),
+        };
+        if equal(&values[0], key) {
+            return Ok(entry.clone());
+        }
+    }
+
+    Ok(Value::Bool(false))
+}
+
 pub fn digit_value(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 1)?;
     // R7RS: returns the digit's value, or #f if the character isn't a digit.
@@ -449,10 +467,11 @@ pub fn char_equals(values: Vec<Value>) -> Result<Value, Errors> {
 
 pub fn pair_p(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 1)?;
-
-    Ok(Value::Bool(
-        matches!(&values[0], Value::List(l) if !l.is_empty()),
-    ))
+    Ok(Value::Bool(match &values[0] {
+        Value::List(l) => !l.is_empty(),
+        Value::Pair(_, _) => true,
+        _ => false,
+    }))
 }
 
 pub fn subtract(values: Vec<Value>) -> Result<Value, Errors> {
@@ -503,31 +522,41 @@ pub fn null_p(values: Vec<Value>) -> Result<Value, Errors> {
 
 pub fn car(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 1)?;
-    let items = expect_list(&values[0])?;
-
-    items.first().cloned().ok_or(Errors::IndexOutOfRange)
+    match &values[0] {
+        Value::Pair(head, _) => Ok((**head).clone()),
+        list => expect_list(list)?
+            .first()
+            .cloned()
+            .ok_or(Errors::IndexOutOfRange),
+    }
 }
 
 pub fn cdr(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 1)?;
-    let items = expect_list(&values[0])?;
-
-    if items.is_empty() {
-        return Err(Errors::IndexOutOfRange);
+    match &values[0] {
+        Value::Pair(_, tail) => Ok((**tail).clone()),
+        list => {
+            let items = expect_list(list)?;
+            if items.is_empty() {
+                return Err(Errors::IndexOutOfRange);
+            }
+            Ok(Value::List(items[1..].to_vec()))
+        }
     }
-
-    Ok(Value::List(items[1..].to_vec()))
 }
 
 pub fn cons(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 2)?;
-    let tail = expect_list(&values[1])?;
-
-    let mut items = Vec::with_capacity(tail.len() + 1);
-    items.push(values[0].clone());
-    items.extend(tail.iter().cloned());
-
-    Ok(Value::List(items))
+    let head = values[0].clone();
+    match &values[1] {
+        Value::List(tail) => {
+            let mut items = Vec::with_capacity(tail.len() + 1);
+            items.push(head);
+            items.extend(tail.iter().cloned());
+            Ok(Value::List(items))
+        }
+        other => Ok(Value::Pair(Box::new(head), Box::new(other.clone()))),
+    }
 }
 
 pub fn reverse(values: Vec<Value>) -> Result<Value, Errors> {

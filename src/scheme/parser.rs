@@ -13,6 +13,7 @@ pub enum Expr {
     Symbol(String),
     List(Vec<Expr>),
     Char(char),
+    DottedList(Vec<Expr>, Box<Expr>),
 }
 
 pub fn parse(tokens: Vec<Token>) -> Result<Expr, Errors> {
@@ -36,6 +37,17 @@ fn parse_expr(tokens: &mut Peekable<IntoIter<Token>>) -> Result<Expr, Errors> {
                     Some(Token::RParen) => {
                         tokens.next();
                         return Ok(Expr::List(items));
+                    }
+                    Some(Token::Symbol(s)) if s == "." => {
+                        tokens.next();
+                        if items.is_empty() {
+                            return Err(Errors::MalformedQuote);
+                        }
+                        let tail = parse_expr(tokens)?;
+                        match tokens.next() {
+                            Some(Token::RParen) => return Ok(Expr::DottedList(items, Box::new(tail))),
+                            _ => return Err(Errors::UnexpectedEndOfInput),
+                        }
                     }
                     Some(_) => items.push(parse_expr(tokens)?),
                 }
