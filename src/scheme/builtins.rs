@@ -3,6 +3,33 @@ use std::cmp::Ordering;
 use super::errors::Errors;
 use super::Value;
 
+pub fn digit_value(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 1)?;
+    // R7RS: returns the digit's value, or #f if the character isn't a digit.
+    // Rust's to_digit only recognises ASCII 0-9.
+    Ok(match expect_char(&values[0])?.to_digit(10) {
+        Some(d) => Value::Integer(d as i64),
+        None => Value::Bool(false),
+    })
+}
+
+pub fn list_ref(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 2)?;
+    let list = expect_list(&values[0])?;
+    let index = expect_index(&values[1])?;
+    list.get(index).cloned().ok_or(Errors::IndexOutOfRange)
+}
+
+pub fn char_upper_case(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 1)?;
+    Ok(Value::Bool(expect_char(&values[0])?.is_uppercase()))
+}
+
+pub fn char_lower_case(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 1)?;
+    Ok(Value::Bool(expect_char(&values[0])?.is_lowercase()))
+}
+
 pub fn modulo(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 2)?;
     let a = expect_int(&values[0])?;

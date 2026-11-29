@@ -216,6 +216,10 @@ fn eval_expr(expr: &Expr, frame: &Arc<Frame>) -> Result<Value, Errors> {
                 "exact" => inexact_to_exact(values)?,
                 "round" => round(values)?,
                 "modulo" => modulo(values)?,
+                "digit-value" => digit_value(values)?,
+                "list-ref" => list_ref(values)?,
+                "char-upper-case?" => char_upper_case(values)?,
+                "char-lower-case?" => char_lower_case(values)?,
                 _ => return Err(Errors::UnboundSymbol(name.to_string())),
             }
         }
