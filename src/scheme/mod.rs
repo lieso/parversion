@@ -212,6 +212,10 @@ fn eval_expr(expr: &Expr, frame: &Arc<Frame>) -> Result<Value, Errors> {
                 "member" => member(values)?,
                 "length" => length(values)?,
                 "quotient" => quotient(values)?,
+                "inexact->exact" => inexact_to_exact(values)?,
+                "exact" => inexact_to_exact(values)?,
+                "round" => round(values)?,
+                "modulo" => modulo(values)?,
                 _ => return Err(Errors::UnboundSymbol(name.to_string())),
             }
         }

@@ -3,6 +3,60 @@ use std::cmp::Ordering;
 use super::errors::Errors;
 use super::Value;
 
+pub fn modulo(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 2)?;
+    let a = expect_int(&values[0])?;
+    let b = expect_int(&values[1])?;
+
+    if b == 0 {
+        return Err(Errors::DivideByZero);
+    }
+
+    // wrapping_rem avoids the panic/overflow of `%` on i64::MIN % -1, which is 0.
+    let r = a.wrapping_rem(b);
+
+    // Shift the truncated remainder onto the divisor's sign (floor modulo).
+    // Adding b cannot overflow: a non-zero r with the wrong sign has |r| < |b|.
+    let r = if r != 0 && ((r < 0) != (b < 0)) { r + b } else { r };
+
+    Ok(Value::Integer(r))
+}
+
+pub fn round(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 1)?;
+
+    match values[0] {
+        // Integers are already whole, so they pass through unchanged.
+        Value::Integer(i) => Ok(Value::Integer(i)),
+        // R7RS keeps the type: rounding a float gives a float, so (round 2.5) => 2.0.
+        // Ties go to the even neighbour. NaN and infinities pass through unchanged.
+        Value::Float(f) => Ok(Value::Float(f.round_ties_even())),
+        _ => Err(Errors::TypeMismatch),
+    }
+}
+
+pub fn inexact_to_exact(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 1)?;
+
+    match values[0] {
+        Value::Integer(i) => Ok(Value::Integer(i)),
+        Value::Float(f) => {
+            // Only finite, whole floats have an exact integer form. There is no
+            // rational type, so R7RS (inexact->exact 2.5) => 5/2 cannot be represented.
+            if !f.is_finite() || f.fract() != 0.0 {
+                return Err(Errors::TypeMismatch); // or a new Errors variant, e.g. NotRepresentable
+            }
+            // `as` saturates on overflow, so check the i64 bounds explicitly.
+            // -2^63 is exactly representable as f64; 2^63 is not in range.
+            if f < -9.223_372_036_854_776e18 || f >= 9.223_372_036_854_776e18 {
+                return Err(Errors::Overflow);
+            }
+            Ok(Value::Integer(f as i64)) // -0.0 becomes 0
+        }
+        _ => Err(Errors::TypeMismatch),
+    }
+}
+
 pub fn quotient(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 2)?;
     let a = expect_int(&values[0])?;
