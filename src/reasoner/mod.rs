@@ -35,6 +35,8 @@ mod traversal;
 
 #[cfg(feature = "openrouter-reasoner")]
 pub use backend::openrouter;
+#[cfg(feature = "void-reasoner")]
+pub use backend::voidreasoner;
 pub use errors::ReasonerErrors;
 
 pub struct CompletionMetadata {

@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json;
 use std::sync::{Arc, RwLock};
 
-use super::sampling::{sample_random, sample_most_different};
+use super::sampling::sample_most_different;
 use crate::data_node::FieldValue;
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};

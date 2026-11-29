@@ -26,6 +26,8 @@ use crate::translation;
 
 #[cfg(feature = "openrouter-reasoner")]
 use crate::reasoner::openrouter::OpenRouterReasoner;
+#[cfg(feature = "void-reasoner")]
+use crate::reasoner::voidreasoner::VoidReasoner;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 const PROGRAM_NAME: &str = "parversion";
@@ -34,8 +36,6 @@ pub async fn run() -> Result<(), Errors> {
     dotenv::dotenv().ok();
 
     let start = Instant::now();
-
-    ensure_prerequisites()?;
 
     setup();
 
@@ -83,21 +83,6 @@ pub async fn run() -> Result<(), Errors> {
         summary.total_tokens,
         summary.total_cost
     );
-
-    Ok(())
-}
-
-fn ensure_prerequisites() -> Result<(), Errors> {
-    let env_vars = &["OPENROUTER_API_KEY"];
-
-    for &var in env_vars {
-        if env::var(var).is_err() {
-            return Err(Errors::InsufficientPrerequisites(format!(
-                "{} environment variable must be set",
-                var
-            )));
-        }
-    }
 
     Ok(())
 }
@@ -552,7 +537,10 @@ async fn init_reasoner() -> Result<Arc<impl Reasoner>, Errors> {
     let prompt_registry = PromptRegistry::load(prompts_location)?;
 
     cfg_if::cfg_if! {
-        if #[cfg(feature = "openrouter-reasoner")] {
+        if #[cfg(feature = "void-reasoner")] {
+            log::info!("Using Void reasoner");
+            Ok(Arc::new(VoidReasoner::new(prompt_registry)))
+        } else if #[cfg(feature = "openrouter-reasoner")] {
             log::info!("Using OpenRouter reasoner");
             Ok(Arc::new(OpenRouterReasoner::new(prompt_registry)))
         } else {

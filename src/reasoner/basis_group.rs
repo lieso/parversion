@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use std::sync::{Arc, RwLock};
 
-use super::sampling::{sample_random, sample_most_different};
+use super::sampling::sample_most_different;
 use crate::basis_group::{BasisGroup, BasisGroupMetadata};
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};

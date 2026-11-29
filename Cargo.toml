@@ -52,3 +52,5 @@ default = ["sqlite-provider", "openrouter-reasoner"]
 yaml-provider = ["dep:serde_yaml"]
 sqlite-provider = ["dep:rusqlite"]
 openrouter-reasoner = ["dep:openrouter-rs"]
+void-reasoner = []
+
