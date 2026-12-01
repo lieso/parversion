@@ -62,7 +62,10 @@ pub async fn run() -> Result<(), Errors> {
 
     log::info!("Successfully processed document");
 
+
     for document in package.documents {
+        log::debug!("document metadata: {:?}", document.metadata);
+
         if matches.get_flag("output-metadata") {
             println!(
                 "{}",
