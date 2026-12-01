@@ -226,7 +226,7 @@ impl Document {
                 date: None,
                 name: None,
                 description: None,
-                semantic_content_types: None,
+                semantic_content_types: Some(normal_meta_context.semantic_content_types.clone()),
                 lineage: Lineage::new(),
             },
         };
@@ -256,7 +256,7 @@ impl Document {
                         date: None,
                         name: None,
                         description: None,
-                        semantic_content_types: None,
+                        semantic_content_types: Some(normalized.semantic_content_types.clone()),
                         lineage: Lineage::new(),
                     },
                 };

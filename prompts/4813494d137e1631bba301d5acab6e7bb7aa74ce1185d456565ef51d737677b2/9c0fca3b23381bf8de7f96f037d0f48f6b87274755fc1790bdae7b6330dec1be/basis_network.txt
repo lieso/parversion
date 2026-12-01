@@ -13,10 +13,24 @@ Provide:
   process documentation). Focus on what the entity represents and what fields
   it contains. Example: "A product listing with title, price, ratings, and
   availability status."
+- aliases: An array of 8 to 12 alternative names for this network, written in
+  snake_case. The array must mix both lengths: at least 3 aliases must be a
+  single word, and at least 3 must be exactly two words. No alias may be longer
+  than two words. Cover both of these levels:
+  - Names for a single instance of the entity.
+  - Names for a whole document made up of many instances of the entity, which
+    is a different thing from the instance itself. Consider what kind of
+    container or publication those instances would normally be found in.
+  Mix generic names (broad terms that could apply to many kinds of data) with
+  specific names (terms tied to this entity's domain or source). Do not
+  pluralise network_name or add a suffix to it, and do not repeat network_name.
+  Use only names a reader would reasonably use for this entity or its
+  containing document.
 
 Respond with valid JSON:
 
 {
   "network_name": "snake_case_name",
-  "network_description": "Schema-style description of the entity."
+  "network_description": "Schema-style description of the entity.",
+  "aliases": ["alias_one", "alias_two", "alias_three", "alias_four", "alias_five", "alias_six", "alias_seven", "alias_eight"]
 }

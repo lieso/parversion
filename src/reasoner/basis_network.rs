@@ -15,6 +15,8 @@ pub struct BasisNetworkResponse {
     pub network_name: String,
     // The network description
     pub network_description: String,
+    // Aliases
+    pub aliases: Vec<String>,
 }
 
 pub async fn basis_network<R: Reasoner>(
@@ -128,6 +130,7 @@ pub async fn basis_network<R: Reasoner>(
         lineage,
         shape: network_shape,
         traversals,
+        semantic_content_types: result.aliases.clone(),
         metadata: BasisNetworkMetadata {
             prompts: reasoner_metadata.prompts.clone(),
         },

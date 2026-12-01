@@ -103,6 +103,7 @@ impl BasisGraph {
                             contexts: normal_meta_context.contexts.clone(),
                             graph_root: Arc::clone(&parent),
                             contexts_lookup: normal_meta_context.contexts_lookup.clone(),
+                            semantic_content_types: normal_meta_context.semantic_content_types.clone(),
                         };
 
                         Ok(Some(next_normal_meta_context))

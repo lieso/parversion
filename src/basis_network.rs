@@ -32,6 +32,7 @@ pub struct BasisNetwork {
     pub shape: NetworkShape,
     pub basis_nodes: Vec<Arc<BasisNode>>,
     pub traversals: Vec<Traversal>,
+    pub semantic_content_types: Vec<String>,
     pub metadata: BasisNetworkMetadata,
 }
 

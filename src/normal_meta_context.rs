@@ -10,6 +10,7 @@ pub struct NormalMetaContext {
     pub contexts: HashMap<ID, Arc<NormalContext>>,
     pub graph_root: Graph,
     pub contexts_lookup: HashMap<ID, Arc<NormalContext>>,
+    pub semantic_content_types: Vec<String>,
 }
 
 impl NormalMetaContext {
@@ -22,6 +23,7 @@ impl NormalMetaContext {
             contexts,
             graph_root,
             contexts_lookup,
+            semantic_content_types: Vec::new(),
         };
 
         normal_meta_context.relineage();
