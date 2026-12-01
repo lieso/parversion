@@ -11,6 +11,7 @@ use crate::normalization_context::NormalizationContext;
 use crate::prelude::*;
 use crate::traversal::TraversalKind;
 use crate::xpath::XPath;
+use crate::config::{ReportOut, CONFIG};
 
 const CYAN: &str = "\x1b[36m";
 const MAGENTA: &str = "\x1b[35m";
@@ -19,6 +20,20 @@ const RESET: &str = "\x1b[0m";
 const YELLOW: &str = "\x1b[33m";
 const RED: &str = "\x1b[31m";
 const ORANGE: &str = "\x1b[38;5;208m";
+
+fn emit(msg: &str) {
+    match read_lock!(CONFIG).dev.reports {
+        ReportOut::Stdout => println!("{}", msg),
+        ReportOut::Log => log::info!("{}", strip_ansi(msg)),
+        ReportOut::Off => {},
+    }
+}
+
+macro_rules! report {
+    ($($arg:tt)*) => ({
+        emit(&format!($($arg)*));
+    });
+}
 
 pub async fn report_basis_fields(
     normalization_context: Arc<RwLock<NormalizationContext>>,
@@ -49,13 +64,13 @@ pub async fn report_basis_fields(
             .clone()
     };
 
-    println!(
+    report!(
         "{}=== Basis Field Report ({} fields) ==={}",
         CYAN,
         basis_fields.len(),
         RESET
     );
-    println!(
+    report!(
         "{}Total contexts analyzed: {}{}",
         CYAN,
         meta_context.contexts.len(),
@@ -75,10 +90,10 @@ pub async fn report_basis_fields(
             (contexts_with_field as f64 / meta_context.contexts.len() as f64) * 100.0
         };
 
-        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
-        println!("{}--- Field [{}] ---{}", CYAN, field.name, RESET);
-        println!("{}  id: {}{}", CYAN, field.id.to_string(), RESET);
-        println!(
+        report!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
+        report!("{}--- Field [{}] ---{}", CYAN, field.name, RESET);
+        report!("{}  id: {}{}", CYAN, field.id.to_string(), RESET);
+        report!(
             "{}  contexts with field: {} / {} ({:.1}%){}",
             CYAN,
             contexts_with_field,
@@ -86,16 +101,16 @@ pub async fn report_basis_fields(
             percentage,
             RESET
         );
-        println!(
+        report!(
             "{}  subgraph_hash: {}{}",
             CYAN, field.acyclic_subgraph_hash, RESET
         );
-        println!("{}  prompts: {:?}{}", CYAN, field.metadata.prompts, RESET);
-        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
+        report!("{}  prompts: {:?}{}", CYAN, field.metadata.prompts, RESET);
+        report!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
     }
 
-    println!();
-    println!("{}=== End Basis Field Report ==={}", CYAN, RESET);
+    report!("");
+    report!("{}=== End Basis Field Report ==={}", CYAN, RESET);
 
     Ok(())
 }
@@ -125,7 +140,7 @@ pub async fn report_basis_groups(
             .collect::<Vec<_>>()
     };
 
-    println!(
+    report!(
         "{}=== Basis Group Report ({} groups) ==={}",
         MAGENTA,
         basis_groups.len(),
@@ -150,14 +165,14 @@ pub async fn report_basis_groups(
             .map(|v| v.as_slice())
             .unwrap_or(&[]);
 
-        println!("{}-----------------------------------------------------------------------------------------------------{}", MAGENTA, RESET);
-        println!("{}--- Group [{}] ---{}", MAGENTA, lineage_desc, RESET);
-        println!("{}  total contexts: {}{}", MAGENTA, contexts.len(), RESET);
-        println!(
+        report!("{}-----------------------------------------------------------------------------------------------------{}", MAGENTA, RESET);
+        report!("{}--- Group [{}] ---{}", MAGENTA, lineage_desc, RESET);
+        report!("{}  total contexts: {}{}", MAGENTA, contexts.len(), RESET);
+        report!(
             "{}  prompts: {:?}{}",
             MAGENTA, group.metadata.prompts, RESET
         );
-        println!("{}-----------------------------------------------------------------------------------------------------{}", MAGENTA, RESET);
+        report!("{}-----------------------------------------------------------------------------------------------------{}", MAGENTA, RESET);
 
         for (i, context) in contexts.iter().enumerate() {
             let fields: Vec<String> = context
@@ -166,13 +181,13 @@ pub async fn report_basis_groups(
                 .iter()
                 .map(|(k, v)| format!("{}={:?}", k, v))
                 .collect();
-            println!("{}  [{}] {}{}", MAGENTA, i + 1, fields.join(", "), RESET);
+            report!("{}  [{}] {}{}", MAGENTA, i + 1, fields.join(", "), RESET);
         }
 
-        println!();
+        report!("");
     }
 
-    println!("{}=== End Basis Group Report ==={}", MAGENTA, RESET);
+    report!("{}=== End Basis Group Report ==={}", MAGENTA, RESET);
 
     Ok(())
 }
@@ -241,8 +256,8 @@ pub async fn report_basis_nodes(
         .into_iter()
         .partition(|(node, _)| node.transformations.is_empty());
 
-    println!("{}=== Basis Node Report ==={}", GREEN, RESET);
-    println!(
+    report!("{}=== Basis Node Report ==={}", GREEN, RESET);
+    report!(
         "{}Number of basis nodes: {} (empty transformations: {}, non-empty: {}){}",
         GREEN,
         basis_nodes.len(),
@@ -250,81 +265,81 @@ pub async fn report_basis_nodes(
         non_empty.len(),
         RESET
     );
-    println!();
+    report!("");
 
     for (title, entries) in [
         ("Basis Nodes With Empty Transformations", &empty),
         ("Basis Nodes With Non-Empty Transformations", &non_empty),
     ] {
-        println!("{}=== {} ({}) ==={}", GREEN, title, entries.len(), RESET);
+        report!("{}=== {} ({}) ==={}", GREEN, title, entries.len(), RESET);
 
         for (basis_node, contexts) in entries {
-            println!("{}-----------------------------------------------------------------------------------------------------{}", GREEN, RESET);
-            println!(
+            report!("{}-----------------------------------------------------------------------------------------------------{}", GREEN, RESET);
+            report!(
                 "{}--- Node [{}] ---{}",
                 GREEN,
                 basis_node.id.to_string(),
                 RESET
             );
-            println!(
+            report!(
                 "{}  lineage: {}{}",
                 GREEN,
                 basis_node.lineage.to_string(),
                 RESET
             );
-            println!(
+            report!(
                 "{}  transformations: {} count{}",
                 GREEN,
                 basis_node.transformations.len(),
                 RESET
             );
-            println!(
+            report!(
                 "{}  prompts: {:?}{}",
                 GREEN, basis_node.metadata.prompts, RESET
             );
-            println!("{}-----------------------------------------------------------------------------------------------------{}", GREEN, RESET);
+            report!("{}-----------------------------------------------------------------------------------------------------{}", GREEN, RESET);
 
             for (ctx_idx, context) in contexts.iter().take(20).enumerate() {
-                println!("{}  [Context {}]{}", GREEN, ctx_idx + 1, RESET);
-                println!(
+                report!("{}  [Context {}]{}", GREEN, ctx_idx + 1, RESET);
+                report!(
                     "{}    Before: {:?}{}",
                     GREEN, context.data_node.fields, RESET
                 );
 
                 for (txn_idx, transformation) in basis_node.transformations.iter().enumerate() {
-                    println!(
+                    report!(
                         "{}    [Transformation {}] {}{}",
                         GREEN,
                         txn_idx + 1,
                         transformation.description,
                         RESET
                     );
-                    println!(
+                    report!(
                         "{}      field: {}, image: {}{}",
                         GREEN, transformation.field, transformation.image, RESET
                     );
 
                     match transformation.transform(Arc::clone(&context.data_node)) {
                         Ok(transformed) => {
-                            println!("{}      After: {:?}{}", GREEN, transformed.fields, RESET);
+                            report!("{}      After: {:?}{}", GREEN, transformed.fields, RESET);
                         }
                         Err(e) => {
-                            println!("{}      Error: {:?}{}", GREEN, e, RESET);
+                            report!("{}      Error: {:?}{}", GREEN, e, RESET);
                         }
                     }
                 }
 
-                println!();
+                report!("");
             }
 
-            println!();
+            report!("");
         }
 
-        println!("{}=== End {} ==={}", GREEN, title, RESET);
-        println!();
+        report!("{}=== End {} ==={}", GREEN, title, RESET);
+        report!("");
     }
 
-    println!("{}=== End Basis Node Report ==={}", GREEN, RESET);
+    report!("{}=== End Basis Node Report ==={}", GREEN, RESET);
 
     Ok(())
 }
@@ -364,7 +379,7 @@ pub async fn report_basis_networks(
 
     let mut rng = rand::rng();
 
-    println!(
+    report!(
         "{}=== Basis Network Report ({} networks) ==={}",
         CYAN,
         basis_networks.len(),
@@ -374,30 +389,30 @@ pub async fn report_basis_networks(
     for network in basis_networks {
         let parent = Arc::new(RwLock::new(GraphNode::detached()));
 
-        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
-        println!(
+        report!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
+        report!(
             "{}--- Network [{}] ---{}",
             CYAN,
             network.id.to_string(),
             RESET
         );
-        println!(
+        report!(
             "{}  basis nodes: {}{}",
             CYAN,
             network.basis_nodes.len(),
             RESET
         );
-        println!(
+        report!(
             "{}  traversals: {}{}",
             CYAN,
             network.traversals.len(),
             RESET
         );
-        println!("{}  shape: {:?}{}", CYAN, network.shape, RESET);
-        println!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
+        report!("{}  shape: {:?}{}", CYAN, network.shape, RESET);
+        report!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
 
         for (t_idx, traversal) in network.traversals.iter().enumerate() {
-            println!(
+            report!(
                 "{} traversal metadata: {:?}{}",
                 CYAN, traversal.metadata, RESET
             );
@@ -406,7 +421,7 @@ pub async fn report_basis_networks(
                 &traversal.left_basis_lineage,
                 &traversal.right_basis_lineage,
             ) else {
-                println!(
+                report!(
                     "{}  [Traversal {}] missing lineage, skipping{}",
                     CYAN,
                     t_idx + 1,
@@ -419,7 +434,7 @@ pub async fn report_basis_networks(
                 xpath_rtl,
             } = &traversal.kind
             else {
-                println!(
+                report!(
                     "{}  [Traversal {}] not an XPath traversal, skipping{}",
                     CYAN,
                     t_idx + 1,
@@ -428,9 +443,9 @@ pub async fn report_basis_networks(
                 continue;
             };
 
-            println!("{}  [Traversal {}]{}", CYAN, t_idx + 1, RESET);
-            println!("{}    ltr: {}{}", CYAN, xpath_ltr, RESET);
-            println!("{}    rtl: {}{}", CYAN, xpath_rtl, RESET);
+            report!("{}  [Traversal {}]{}", CYAN, t_idx + 1, RESET);
+            report!("{}    ltr: {}{}", CYAN, xpath_ltr, RESET);
+            report!("{}    rtl: {}{}", CYAN, xpath_rtl, RESET);
 
             for (label, source_lineage, expected_lineage, xpath_str) in [
                 ("LTR", left, right, xpath_ltr),
@@ -451,7 +466,7 @@ pub async fn report_basis_networks(
                     .cloned()
                     .collect();
 
-                println!(
+                report!(
                     "{}    --- {}: {} candidate source contexts, sampling up to 5 ---{}",
                     CYAN,
                     label,
@@ -462,19 +477,19 @@ pub async fn report_basis_networks(
                 let xpath: XPath = match xpath_str.parse() {
                     Ok(x) => x,
                     Err(e) => {
-                        println!("{}      XPath parse error: {:?}{}", CYAN, e, RESET);
+                        report!("{}      XPath parse error: {:?}{}", CYAN, e, RESET);
                         continue;
                     }
                 };
 
                 for (s_idx, source) in candidates.sample(&mut rng, 5).enumerate() {
-                    println!(
+                    report!(
                         "{}      [Sample {}] BEFORE traversal:{}",
                         CYAN,
                         s_idx + 1,
                         RESET
                     );
-                    println!(
+                    report!(
                         "{}        {}{}",
                         CYAN,
                         read_lock!(source.document_node).to_string(),
@@ -488,20 +503,20 @@ pub async fn report_basis_networks(
                     ) {
                         Ok(v) => v,
                         Err(e) => {
-                            println!("{}      XPath error: {:?}{}", CYAN, e, RESET);
+                            report!("{}      XPath error: {:?}{}", CYAN, e, RESET);
                             continue;
                         }
                     };
 
                     if values.is_empty() {
-                        println!(
+                        report!(
                             "{}      Could not find target graph nodes within current network{}",
                             CYAN, RESET
                         );
                         continue;
                     }
 
-                    println!(
+                    report!(
                         "{}      AFTER traversal ({} result(s)):{}",
                         CYAN,
                         values.len(),
@@ -511,14 +526,14 @@ pub async fn report_basis_networks(
                     for value in values {
                         let graph_id = read_lock!(value.graph).id.clone();
                         let Some(target) = meta_context.contexts_lookup.get(&graph_id) else {
-                            println!(
+                            report!(
                                 "{}        [no context for resulting graph node]{}",
                                 CYAN, RESET
                             );
                             continue;
                         };
 
-                        println!(
+                        report!(
                             "{}        {}{}",
                             CYAN,
                             read_lock!(target.document_node).to_string(),
@@ -526,11 +541,11 @@ pub async fn report_basis_networks(
                         );
 
                         match context_basis_node.get(&target.id) {
-                            None => println!(
+                            None => report!(
                                 "{}          WARNING: xpath located context that does not correspond to a basis node in any network{}",
                                 CYAN, RESET
                             ),
-                            Some(bn) if bn.lineage != *expected_lineage => println!(
+                            Some(bn) if bn.lineage != *expected_lineage => report!(
                                 "{}          WARNING: xpath located basis node that does not correspond to the traversal being applied (got {}, expected {}){}",
                                 CYAN,
                                 bn.lineage.to_string(),
@@ -540,10 +555,10 @@ pub async fn report_basis_networks(
                             Some(_) => {}
                         }
                     }
-                    println!();
+                    report!("");
                 }
             }
-            println!();
+            report!("");
         }
 
         match network.apply(Arc::clone(&normalization_context), Arc::clone(&parent)) {
@@ -569,22 +584,22 @@ pub async fn report_basis_networks(
                 };
                 match Document::from_normal_meta_context(&normal_meta_context, &format) {
                     Ok(document) => {
-                        println!("{}{}{}", CYAN, document.data, RESET);
+                        report!("{}{}{}", CYAN, document.data, RESET);
                     }
                     Err(e) => {
-                        println!("{}  Error converting to document: {:?}{}", CYAN, e, RESET);
+                        report!("{}  Error converting to document: {:?}{}", CYAN, e, RESET);
                     }
                 }
             }
             Err(e) => {
-                println!("{}  Error applying network: {:?}{}", CYAN, e, RESET);
+                report!("{}  Error applying network: {:?}{}", CYAN, e, RESET);
             }
         }
 
-        println!();
+        report!("");
     }
 
-    println!("{}=== End Basis Network Report ==={}", CYAN, RESET);
+    report!("{}=== End Basis Network Report ==={}", CYAN, RESET);
 
     Ok(())
 }
@@ -601,31 +616,31 @@ pub async fn report_basis_graph(
         })?
     };
 
-    println!("{}=== Basis Graph Report ==={}", YELLOW, RESET);
-    println!("{}-----------------------------------------------------------------------------------------------------{}", YELLOW, RESET);
-    println!("{}  id: {}{}", YELLOW, basis_graph.id.to_string(), RESET);
-    println!("{}  name: {:?}{}", YELLOW, basis_graph.name, RESET);
-    println!(
+    report!("{}=== Basis Graph Report ==={}", YELLOW, RESET);
+    report!("{}-----------------------------------------------------------------------------------------------------{}", YELLOW, RESET);
+    report!("{}  id: {}{}", YELLOW, basis_graph.id.to_string(), RESET);
+    report!("{}  name: {:?}{}", YELLOW, basis_graph.name, RESET);
+    report!(
         "{}  description: {:?}{}",
         YELLOW, basis_graph.description, RESET
     );
-    println!(
+    report!(
         "{}  lineage: {}{}",
         YELLOW,
         basis_graph.lineage.to_string(),
         RESET
     );
-    println!(
+    report!(
         "{}  roots: {}{}",
         YELLOW,
         basis_graph.graph_roots.len(),
         RESET
     );
-    println!(
+    report!(
         "{}  prompts: {:?}{}",
         YELLOW, basis_graph.metadata.prompts, RESET
     );
-    println!("{}-----------------------------------------------------------------------------------------------------{}", YELLOW, RESET);
+    report!("{}-----------------------------------------------------------------------------------------------------{}", YELLOW, RESET);
 
     let mut stack: Vec<(Arc<RwLock<BasisGraphNode>>, usize)> = basis_graph
         .graph_roots
@@ -639,42 +654,42 @@ pub async fn report_basis_graph(
         let indent = "  ".repeat(depth);
         let network = &node.basis_network;
 
-        println!(
+        report!(
             "{}{}- Node [{}]{}",
             YELLOW,
             indent,
             node.id.to_string(),
             RESET
         );
-        println!(
+        report!(
             "{}{}    network id: {}{}",
             YELLOW,
             indent,
             network.id.to_string(),
             RESET
         );
-        println!("{}{}    name: {}{}", YELLOW, indent, network.name, RESET);
-        println!(
+        report!("{}{}    name: {}{}", YELLOW, indent, network.name, RESET);
+        report!(
             "{}{}    description: {}{}",
             YELLOW, indent, network.description, RESET
         );
-        println!(
+        report!(
             "{}{}    lineage: {}{}",
             YELLOW,
             indent,
             network.lineage.to_string(),
             RESET
         );
-        println!(
+        report!(
             "{}{}    shape: {:?}{}",
             YELLOW, indent, network.shape, RESET
         );
-        println!(
+        report!(
             "{}{}    prompts: {:?}{}",
             YELLOW, indent, network.metadata.prompts, RESET
         );
 
-        println!(
+        report!(
             "{}{}    basis nodes ({}):{}",
             YELLOW,
             indent,
@@ -682,7 +697,7 @@ pub async fn report_basis_graph(
             RESET
         );
         for basis_node in &network.basis_nodes {
-            println!(
+            report!(
                 "{}{}      - [{}] lineage={} transformations={}{}",
                 YELLOW,
                 indent,
@@ -692,7 +707,7 @@ pub async fn report_basis_graph(
                 RESET
             );
             for transformation in &basis_node.transformations {
-                println!(
+                report!(
                     "{}{}          * {} (field: {}, image: {}){}",
                     YELLOW,
                     indent,
@@ -709,7 +724,7 @@ pub async fn report_basis_graph(
             .iter()
             .map(|c| read_lock!(c).basis_network.id.to_string())
             .collect();
-        println!(
+        report!(
             "{}{}    children: {}{}",
             YELLOW,
             indent,
@@ -722,8 +737,8 @@ pub async fn report_basis_graph(
         );
     }
 
-    println!();
-    println!("{}=== End Basis Graph Report ==={}", YELLOW, RESET);
+    report!("");
+    report!("{}=== End Basis Graph Report ==={}", YELLOW, RESET);
 
     Ok(())
 }
@@ -743,8 +758,8 @@ pub async fn report_translation_nodes(
             .clone()
     };
 
-    println!("{}=== Translation Node Report ==={}", RED, RESET);
-    println!(
+    report!("{}=== Translation Node Report ==={}", RED, RESET);
+    report!(
         "{}Number of translation nodes: {}{}",
         RED,
         translation_nodes.len(),
@@ -752,9 +767,9 @@ pub async fn report_translation_nodes(
     );
 
     for (id, translation_node) in &translation_nodes {
-        println!("{}-----------------------------------------------------------------------------------------------------{}", RED, RESET);
-        println!("{}--- Node [{}] ---{}", RED, id.to_string(), RESET);
-        println!(
+        report!("{}-----------------------------------------------------------------------------------------------------{}", RED, RESET);
+        report!("{}--- Node [{}] ---{}", RED, id.to_string(), RESET);
+        report!(
             "{}  transformations: {} count{}",
             RED,
             translation_node.transformations.len(),
@@ -762,23 +777,23 @@ pub async fn report_translation_nodes(
         );
 
         for (txn_idx, transformation) in translation_node.transformations.iter().enumerate() {
-            println!(
+            report!(
                 "{}  [Transformation {}] {}{}",
                 RED,
                 txn_idx + 1,
                 transformation.description,
                 RESET
             );
-            println!(
+            report!(
                 "{}    field: {}, image: {}{}",
                 RED, transformation.field, transformation.image, RESET
             );
-            println!("{}    procedure: {}{}", RED, transformation.forward, RESET);
+            report!("{}    procedure: {}{}", RED, transformation.forward, RESET);
         }
     }
 
-    println!();
-    println!("{}=== End Translation Node Report ==={}", RED, RESET);
+    report!("");
+    report!("{}=== End Translation Node Report ==={}", RED, RESET);
 
     Ok(())
 }
@@ -795,27 +810,27 @@ pub async fn report_translated_graph(
         })?
     };
 
-    println!("{}=== Translated Graph Report ==={}", ORANGE, RESET);
-    println!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
-    println!(
+    report!("{}=== Translated Graph Report ==={}", ORANGE, RESET);
+    report!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
+    report!(
         "{}  contexts: {}{}",
         ORANGE,
         translated.contexts.len(),
         RESET
     );
-    println!(
+    report!(
         "{}  contexts_lookup: {}{}",
         ORANGE,
         translated.contexts_lookup.len(),
         RESET
     );
-    println!(
+    report!(
         "{}  root id: {}{}",
         ORANGE,
         read_lock!(translated.graph_root).id.to_string(),
         RESET
     );
-    println!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
+    report!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
 
     let format = DocumentFormat {
         format_type: DocumentType::Json,
@@ -830,15 +845,33 @@ pub async fn report_translated_graph(
 
     match Document::from_normal_meta_context(&translated, &format) {
         Ok(document) => {
-            println!("{}{}{}", ORANGE, document.data, RESET);
+            report!("{}{}{}", ORANGE, document.data, RESET);
         }
         Err(e) => {
-            println!("{}  Error converting to document: {:?}{}", ORANGE, e, RESET);
+            report!("{}  Error converting to document: {:?}{}", ORANGE, e, RESET);
         }
     }
 
-    println!();
-    println!("{}=== End Translated Graph Report ==={}", ORANGE, RESET);
+    report!("");
+    report!("{}=== End Translated Graph Report ==={}", ORANGE, RESET);
 
     Ok(())
+}
+
+fn strip_ansi(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut chars = s.chars().peekable();
+    while let Some(c) = chars.next() {
+        if c == '\x1b' && chars.peek() == Some(&'[') {
+            chars.next();
+            for c2 in chars.by_ref() {
+                if c2.is_ascii_alphabetic() {
+                    break;
+                }
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }

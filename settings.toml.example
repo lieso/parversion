@@ -1,5 +1,6 @@
 [dev]
 debug_dir = "/some/directory/parversion/debug"
+reports = "stdout" # "off | stdout | log"
 
 [reasoner]
 prompts_location = "file:///some/directory/prompts"

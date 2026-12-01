@@ -4,10 +4,19 @@ use std::env;
 use std::path::Path;
 use std::sync::RwLock;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ReportOut {
+    Stdout,
+    Off,
+    Log,
+}
+
 #[derive(Debug, Serialize, Deserialize)]
 pub struct DevConfig {
     #[serde(default = "get_default_debug_dir")]
     pub debug_dir: String,
+    pub reports: ReportOut,
 }
 
 #[derive(Debug, Serialize, Deserialize)]
@@ -28,6 +37,7 @@ impl Default for DevConfig {
     fn default() -> Self {
         DevConfig {
             debug_dir: get_default_debug_dir(),
+            reports: ReportOut::Stdout,
         }
     }
 }
