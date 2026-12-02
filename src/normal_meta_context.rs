@@ -18,12 +18,13 @@ impl NormalMetaContext {
         contexts: HashMap<ID, Arc<NormalContext>>,
         graph_root: Graph,
         contexts_lookup: HashMap<ID, Arc<NormalContext>>,
+        semantic_content_types: Vec<String>,
     ) -> Self {
         let normal_meta_context = NormalMetaContext {
             contexts,
             graph_root,
             contexts_lookup,
-            semantic_content_types: Vec::new(),
+            semantic_content_types,
         };
 
         normal_meta_context.relineage();

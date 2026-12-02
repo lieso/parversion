@@ -44,7 +44,7 @@ impl BasisGraph {
 
         if self.graph_roots.is_empty() {
             let normal_meta_context =
-                NormalMetaContext::new(HashMap::new(), Arc::clone(&parent), HashMap::new());
+                NormalMetaContext::new(HashMap::new(), Arc::clone(&parent), HashMap::new(), Vec::new());
 
             return Ok(normal_meta_context);
         }
@@ -91,10 +91,15 @@ impl BasisGraph {
                             .into_iter()
                             .chain(normal_meta_context.contexts_lookup)
                             .collect();
+
+                        let mut next_content_types = acc.semantic_content_types.clone();
+                        next_content_types.extend(basis_network.semantic_content_types.clone());
+
                         let next_normal_meta_context = NormalMetaContext::new(
                             next_contexts,
                             next_graph_root,
                             next_contexts_lookup,
+                            next_content_types,
                         );
 
                         Ok(Some(next_normal_meta_context))
