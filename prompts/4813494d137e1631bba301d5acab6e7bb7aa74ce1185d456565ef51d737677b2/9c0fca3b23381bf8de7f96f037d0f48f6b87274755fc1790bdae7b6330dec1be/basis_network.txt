@@ -16,16 +16,26 @@ Provide:
 - aliases: An array of 8 to 12 alternative names for this network, written in
   snake_case. The array must mix both lengths: at least 3 aliases must be a
   single word, and at least 3 must be exactly two words. No alias may be longer
-  than two words. Cover both of these levels:
-  - Names for a single instance of the entity.
-  - Names for a whole document made up of many instances of the entity, which
-    is a different thing from the instance itself. Consider what kind of
-    container or publication those instances would normally be found in.
-  Mix generic names (broad terms that could apply to many kinds of data) with
-  specific names (terms tied to this entity's domain or source). Do not
-  pluralise network_name or add a suffix to it, and do not repeat network_name.
-  Use only names a reader would reasonably use for this entity or its
-  containing document.
+  than two words.
+
+  Generate aliases at TWO SEMANTIC LEVELS:
+
+  Level 1 - Single Instance Names:
+    Names for one individual entity occurrence. What would you call one?
+    Think: individual entries, records, or items in this entity type.
+
+  Level 2 - Collection/Container Names:
+    Names for how many instances naturally appear together as a coherent whole.
+    What would users call "the whole thing" when viewing multiple instances together?
+    Think: feeds, streams, listings, pages, sections—what's the natural container?
+
+  Mixing Guidelines:
+    - Balance generic terms (feed, stream, digest, item, record, entry) with
+      domain-specific terms tied to this entity's context or use case
+    - Ensure both single-word and two-word aliases get generic terms at both semantic levels
+    - Do not pluralize network_name or add suffixes to it
+    - Avoid naming the platform/service/technology itself; name the data entity users interact with
+    - Only use names a reader would reasonably use when discussing this entity
 
 Respond with valid JSON:
 
