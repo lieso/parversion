@@ -63,6 +63,7 @@ pub enum XPathAxis {
     PrecedingSibling,
     Following,
     Preceding,
+    AncestorOrSelf,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Hash, Eq, PartialEq)]
@@ -840,6 +841,7 @@ impl XPathAxis {
             "preceding-sibling" => Ok(XPathAxis::PrecedingSibling),
             "following" => Ok(XPathAxis::Following),
             "preceding" => Ok(XPathAxis::Preceding),
+            "ancestor-or-self" => Ok(XPathAxis::AncestorOrSelf),
             _ => Err(Errors::XPathParseError(format!("Unknown axis: {}", s))),
         }
     }
@@ -856,6 +858,7 @@ impl XPathAxis {
             XPathAxis::PrecedingSibling => "preceding-sibling",
             XPathAxis::Following => "following",
             XPathAxis::Preceding => "preceding",
+            XPathAxis::AncestorOrSelf => "ancestor-or-self",
         }
     }
 }

@@ -311,6 +311,17 @@ pub fn traverse_using_xpath_axis(
             );
             Ok(result)
         }
+        XPathAxis::AncestorOrSelf => {
+            log::info!("Applying XPATH AXIS::AncestorOrSelf");
+            let mut result = vec![value.clone()];
+            let mut current_parents = lock.parents.clone();
+            while let Some(parent) = current_parents.first().cloned() {
+                let parent_lock = read_lock!(parent);
+                result.push(Value::from_graph(parent.clone()));
+                current_parents = parent_lock.parents.clone();
+            }
+            return Ok(result);
+        }
     };
 
     log::warn!("===== END XPATH AXIS TRAVERSAL =====");
