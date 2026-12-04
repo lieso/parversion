@@ -1148,7 +1148,10 @@ fn split_top_level_commas(s: &str) -> Vec<&str> {
 }
 
 fn unquote(s: &str) -> Option<&str> {
-    s.strip_prefix('\'')?.strip_suffix('\'')
+    let s = s.trim();
+    s.strip_prefix('\'')
+        .and_then(|s| s.strip_suffix('\''))
+        .or_else(|| s.strip_prefix('"').and_then(|s| s.strip_suffix('"')))
 }
 
 /// Matches `concat(' ', NAME, ' ')` where NAME is `@attr` or `normalize-space(@attr)`.
