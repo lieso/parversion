@@ -435,6 +435,13 @@ async fn resolve_basis_networks<P: Provider, R: Reasoner>(
     Ok(basis_networks)
 }
 
+// TODO:
+/// Each network is cached in the provider keyed by its *exact* set of basis node
+/// lineages, so a cache hit requires an identical node set. A frequent cause of
+/// cache misses is that network subsets are captured between runs of documents
+/// of the same type: a run whose group contains only part of a previously cached
+/// set gets a different key and is regenerated, even when the shared nodes are
+/// the same. Lookups do not match subsets or supersets.
 async fn generate_basis_network<P: Provider, R: Reasoner>(
     provider: Arc<P>,
     reasoner: Arc<R>,
