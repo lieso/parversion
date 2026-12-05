@@ -258,6 +258,7 @@ pub enum Operand {
     /// Source text, so Operand can stay Hash + Eq (f64 can't).
     Number(String),
     Variable(String),
+    String(String),
     Arith {
         op: ArithOp,
         lhs: Box<Operand>,
@@ -277,17 +278,25 @@ impl Operand {
         Ok(match self {
             Operand::Number(_) => self.clone(),
             Operand::Variable(name) => {
-                let n = variables
+                let first = variables
                     .get(name)
                     .and_then(|values| values.first())
-                    .and_then(|v| v.to_number())
                     .ok_or_else(|| {
-                        Errors::XPathTraverseError(format!(
-                            "Unbound or non-numeric variable ${}",
-                            name
-                        ))
+                        Errors::XPathTraverseError(format!("Unbound variable ${}", name))
                     })?;
-                Operand::Number(n.to_string())
+
+                match &first.selection {
+                    Some(Selection::String(s)) => Operand::String(s.clone()),
+                    _ => {
+                        let n = first.to_number().ok_or_else(|| {
+                            Errors::XPathTraverseError(format!(
+                                "Non-numeric variable ${}",
+                                name
+                            ))
+                        })?;
+                        Operand::Number(n.to_string())
+                    }
+                }
             }
             Operand::Arith { op, lhs, rhs } => Operand::Arith {
                 op: op.clone(),
@@ -295,6 +304,7 @@ impl Operand {
                 rhs: Box::new(rhs.substitute(variables)?),
             },
             Operand::Expr(expr) => Operand::Expr(expr.substitute(variables)?),
+            Operand::String(_) => self.clone(),
         })
     }
 
@@ -449,6 +459,9 @@ impl Operand {
                 .first()
                 .and_then(|v| v.to_number())
                 .ok_or_else(|| Errors::XPathTraverseError("path operand is not numeric".to_string())),
+            Operand::String(_) => Err(Errors::XPathTraverseError(
+                "string operand used as a number".to_string(),
+            )),
         }
     }
 }
@@ -466,6 +479,7 @@ impl fmt::Display for Operand {
                 format!("{} {} {}", lhs, sym, rhs)
             }
             Operand::Expr(expr) => expr.to_string(),
+            Operand::String(s) => format!("'{}'", s),
         };
 
         write!(f, "{}", s)

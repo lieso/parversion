@@ -1,6 +1,6 @@
 use std::sync::{Arc, RwLock};
 
-use super::{Diagnostics, Selection, Value, Variables, XPathAxis, XPathPredicate, XPathSegment};
+use super::{Diagnostics, Selection, Value, Variables, XPathAxis, XPathPredicate, XPathSegment, Operand};
 use crate::graph_node::Graph;
 use crate::prelude::*;
 
@@ -414,6 +414,30 @@ pub fn traverse_using_xpath_predicate(
     log::warn!("Input values count: {}", values.len());
 
     let result = match predicate {
+        XPathPredicate::Equals { lhs, rhs: Operand::String(expected) } => {
+            let filtered: Vec<Value> = values
+                .into_iter()
+                .filter(|v| {
+                    lhs.evaluate(
+                        Arc::clone(&normalization_context),
+                        &Variables::new(),
+                        Arc::clone(&v.graph),
+                        diagnostics,
+                    )
+                    .map(|found| {
+                        found.iter().any(|x| {
+                            matches!(
+                                &x.selection,
+                                Some(Selection::Attribute { value, .. }) | Some(Selection::String(value))
+                                    if value == expected
+                            )
+                        })
+                    })
+                    .unwrap_or(false)
+                })
+                .collect();
+            Ok(filtered)
+        }
         XPathPredicate::Equals { lhs, rhs } => {
             let filtered: Vec<Value> = values
                 .into_iter()
