@@ -122,27 +122,41 @@ pub enum Selection {
 #[derive(Serialize, Deserialize, Clone, Debug, Hash, Eq, PartialEq)]
 pub enum Expr {
     Path(XPath),
-    Function { name: String, arg: Box<Expr> }, // number(...)
+    Function { name: String, args: Vec<Expr> }, // number(...), substring-after(...)
     Filter { base: Box<Expr>, position: usize }, // (...)[1]
+    Literal(String),
 }
 
 impl Expr {
     fn substitute(&self, variables: &Variables) -> Result<Expr, Errors> {
         Ok(match self {
             Expr::Path(path) => Expr::Path(path.substitute(variables)?),
-            Expr::Function { name, arg } => Expr::Function {
+            Expr::Function { name, args } => Expr::Function {
                 name: name.clone(),
-                arg: Box::new(arg.substitute(variables)?),
+                args: args
+                    .iter()
+                    .map(|a| a.substitute(variables))
+                    .collect::<Result<Vec<_>, Errors>>()?,
             },
             Expr::Filter { base, position } => Expr::Filter {
                 base: Box::new(base.substitute(variables)?),
                 position: *position,
             },
+            Expr::Literal(text) => Expr::Literal(text.clone()),
         })
     }
 
     pub fn from_str(s: &str) -> Result<Expr, Errors> {
         let s = s.trim();
+
+        // 'text' or "text"
+        if let Some(inner) = s
+            .strip_prefix('\'')
+            .and_then(|r| r.strip_suffix('\''))
+            .or_else(|| s.strip_prefix('"').and_then(|r| r.strip_suffix('"')))
+        {
+            return Ok(Expr::Literal(inner.to_string()));
+        }
 
         // name( ... )
         if let Some(open) = s.find('(') {
@@ -151,9 +165,18 @@ impl Expr {
                 && name.chars().all(|c| c.is_alphanumeric() || c == '-')
                 && matching_paren(s, open) == Some(s.len() - 1)
             {
+                let inner = &s[open + 1..s.len() - 1];
+                let args = if inner.trim().is_empty() {
+                    vec![]
+                } else {
+                    split_top_level_commas(inner)
+                        .into_iter()
+                        .map(Expr::from_str)
+                        .collect::<Result<Vec<_>, Errors>>()?
+                };
                 return Ok(Expr::Function {
                     name: name.to_string(),
-                    arg: Box::new(Expr::from_str(&s[open + 1..s.len() - 1])?),
+                    args,
                 });
             }
         }
@@ -299,8 +322,11 @@ impl Expr {
                     .into_iter()
                     .collect())
             }
-            Expr::Function { name, arg } => match name.as_str() {
+            Expr::Function { name, args } => match name.as_str() {
                 "number" => {
+                    let arg = args.first().ok_or_else(|| {
+                        Errors::XPathParseError("number() needs an argument".to_string())
+                    })?;
                     let values = arg.evaluate(
                         Arc::clone(&normalization_context),
                         variables,
@@ -321,6 +347,9 @@ impl Expr {
                     other
                 ))),
             },
+            Expr::Literal(_) => Err(Errors::XPathTraverseError(
+                "string literal cannot be evaluated as nodes".to_string(),
+            )),
         }
     }
 }
@@ -329,8 +358,16 @@ impl fmt::Display for Expr {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let s = match self {
             Expr::Path(path) => path.to_string(),
-            Expr::Function { name, arg } => format!("{}({})", name, arg),
+            Expr::Function { name, args } => format!(
+                "{}({})",
+                name,
+                args.iter()
+                .map(|a| a.to_string())
+                .collect::<Vec<_>>()
+                .join(", ")
+            ),
             Expr::Filter { base, position } => format!("({})[{}]", base, position),
+            Expr::Literal(text) => format!("'{}'", text),
         };
 
         write!(f, "{}", s)
@@ -1270,6 +1307,16 @@ mod tests {
         .unwrap();
         assert!(matches!(p, XPathPredicate::Not(ref inner) if matches!(**inner, XPathPredicate::Equals { .. })));
     }
+
+    #[test]
+    fn expr_accepts_string_literal() {
+        let e = Expr::from_str("'#'").unwrap();
+        assert!(matches!(e, Expr::Literal(ref s) if s == "#"));
+    }
+
+    #[test]
+    fn expr_accepts_multi_argument_function() {
+        let e = Expr::from_str("substring-after(a/@href, '#')").unwrap();
+        assert!(matches!(e, Expr::Function { ref args, .. } if args.len() == 2));
+    }
 }
-
-
