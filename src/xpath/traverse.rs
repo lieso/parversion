@@ -414,6 +414,32 @@ pub fn traverse_using_xpath_predicate(
     log::warn!("Input values count: {}", values.len());
 
     let result = match predicate {
+        XPathPredicate::Equals { lhs, rhs: Operand::Expr(rhs_expr) } => {
+            let filtered: Vec<Value> = values
+                .into_iter()
+                .filter(|v| {
+                    let left = lhs.evaluate(
+                        Arc::clone(&normalization_context),
+                        &Variables::new(),
+                        Arc::clone(&v.graph),
+                        diagnostics,
+                    );
+                    let right = rhs_expr.evaluate(
+                        Arc::clone(&normalization_context),
+                        &Variables::new(),
+                        Arc::clone(&v.graph),
+                        diagnostics,
+                    );
+                    match (left, right) {
+                        (Ok(l), Ok(r)) => l.iter().any(|a| {
+                            r.iter().any(|b| string_value(a).is_some() && string_value(a) == string_value(b))
+                        }),
+                        _ => false,
+                    }
+                })
+                .collect();
+            Ok(filtered)
+        }
         XPathPredicate::Equals { lhs, rhs: Operand::String(expected) } => {
             let filtered: Vec<Value> = values
                 .into_iter()
@@ -1157,5 +1183,12 @@ fn extend_dedup(out: &mut Vec<Value>, incoming: Vec<Value>) {
         {
             out.push(value);
         }
+    }
+}
+
+fn string_value(v: &Value) -> Option<String> {
+    match &v.selection {
+        Some(Selection::Attribute { value, .. }) | Some(Selection::String(value)) => Some(value.clone()),
+        _ => None,
     }
 }
