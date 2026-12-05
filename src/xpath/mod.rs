@@ -108,7 +108,8 @@ impl Value {
         match &self.selection {
             Some(Selection::Number(n)) => Some(*n),
             Some(Selection::Attribute { value, .. }) => value.trim().parse().ok(),
-            None => None, // node string-value: not needed yet
+            Some(Selection::String(s)) => s.trim().parse().ok(),
+            None => None,
         }
     }
 }
@@ -117,6 +118,7 @@ impl Value {
 pub enum Selection {
     Attribute { name: String, value: String },
     Number(f64),
+    String(String),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Hash, Eq, PartialEq)]
@@ -202,6 +204,30 @@ impl Expr {
         }
 
         Ok(Expr::Path(XPath::from_str(s)?))
+    }
+
+    /// String value of this expression, evaluated from `start`.
+    fn evaluate_string(
+        &self,
+        normalization_context: Arc<RwLock<NormalizationContext>>,
+        start: Graph,
+        diagnostics: Option<&Diagnostics>,
+    ) -> Result<String, Errors> {
+        if let Expr::Literal(text) = self {
+            return Ok(text.clone());
+        }
+        let values = self.evaluate(normalization_context, &Variables::new(), start, diagnostics)?;
+        match values.first() {
+            None => Ok(String::new()),
+            Some(v) => match &v.selection {
+                Some(Selection::Attribute { value, .. }) => Ok(value.clone()),
+                Some(Selection::String(s)) => Ok(s.clone()),
+                Some(Selection::Number(n)) => Ok(n.to_string()),
+                None => Err(Errors::XPathTraverseError(
+                    "node string-value is not implemented yet".to_string(),
+                )),
+            },
+        }
     }
 }
 
@@ -323,6 +349,27 @@ impl Expr {
                     .collect())
             }
             Expr::Function { name, args } => match name.as_str() {
+                "substring-after" => {
+                    let [haystack, needle] = args.as_slice() else {
+                        return Err(Errors::XPathTraverseError(
+                            "substring-after() needs two arguments".to_string(),
+                        ));
+                    };
+                    let haystack = haystack.evaluate_string(
+                        Arc::clone(&normalization_context),
+                        Arc::clone(&start),
+                        diagnostics,
+                    )?;
+                    let needle = needle.evaluate_string(
+                        Arc::clone(&normalization_context),
+                        Arc::clone(&start),
+                        diagnostics,
+                    )?;
+                    Ok(vec![Value {
+                        graph: start,
+                        selection: Some(Selection::String(substring_after(&haystack, &needle))),
+                    }])
+                }
                 "number" => {
                     let arg = args.first().ok_or_else(|| {
                         Errors::XPathParseError("number() needs an argument".to_string())
@@ -1195,6 +1242,15 @@ fn split_top_level_commas(s: &str) -> Vec<&str> {
     parts
 }
 
+/// XPath `substring-after(haystack, needle)`: the text after the first `needle`,
+/// or "" if `needle` doesn't occur. An empty `needle` returns the whole haystack.
+fn substring_after(haystack: &str, needle: &str) -> String {
+    match haystack.split_once(needle) {
+        Some((_, after)) => after.to_string(),
+        None => String::new(),
+    }
+}
+
 fn unquote(s: &str) -> Option<&str> {
     let s = s.trim();
     s.strip_prefix('\'')
@@ -1318,5 +1374,20 @@ mod tests {
     fn expr_accepts_multi_argument_function() {
         let e = Expr::from_str("substring-after(a/@href, '#')").unwrap();
         assert!(matches!(e, Expr::Function { ref args, .. } if args.len() == 2));
+    }
+
+    #[test]
+    fn substring_after_returns_remainder() {
+        assert_eq!(substring_after("abc#123", "#"), "123");
+    }
+
+    #[test]
+    fn substring_after_missing_needle_is_empty() {
+        assert_eq!(substring_after("abc", "#"), "");
+    }
+
+    #[test]
+    fn substring_after_empty_needle_returns_whole_string() {
+        assert_eq!(substring_after("abc", ""), "abc");
     }
 }
