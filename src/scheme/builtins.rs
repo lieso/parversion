@@ -62,7 +62,11 @@ pub fn modulo(values: Vec<Value>) -> Result<Value, Errors> {
 
     // Shift the truncated remainder onto the divisor's sign (floor modulo).
     // Adding b cannot overflow: a non-zero r with the wrong sign has |r| < |b|.
-    let r = if r != 0 && ((r < 0) != (b < 0)) { r + b } else { r };
+    let r = if r != 0 && ((r < 0) != (b < 0)) {
+        r + b
+    } else {
+        r
+    };
 
     Ok(Value::Integer(r))
 }

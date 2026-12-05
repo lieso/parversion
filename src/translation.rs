@@ -276,7 +276,8 @@ fn build_translated_graph(
         )?;
     }
 
-    let normal_meta_context = NormalMetaContext::new(contexts, Arc::clone(&root), contexts_lookup, Vec::new());
+    let normal_meta_context =
+        NormalMetaContext::new(contexts, Arc::clone(&root), contexts_lookup, Vec::new());
 
     Ok(normal_meta_context)
 }

@@ -3,6 +3,7 @@ use std::sync::{Arc, RwLock};
 
 use crate::basis_graph::BasisGraphNode;
 use crate::basis_network::BasisNetwork;
+use crate::config::{ReportOut, CONFIG};
 use crate::document::{Document, DocumentType};
 use crate::document_format::DocumentFormat;
 use crate::graph_node::GraphNode;
@@ -11,7 +12,6 @@ use crate::normalization_context::NormalizationContext;
 use crate::prelude::*;
 use crate::traversal::TraversalKind;
 use crate::xpath::XPath;
-use crate::config::{ReportOut, CONFIG};
 
 const CYAN: &str = "\x1b[36m";
 const MAGENTA: &str = "\x1b[35m";
@@ -25,7 +25,7 @@ fn emit(msg: &str) {
     match read_lock!(CONFIG).dev.reports {
         ReportOut::Stdout => println!("{}", msg),
         ReportOut::Log => log::info!("{}", strip_ansi(msg)),
-        ReportOut::Off => {},
+        ReportOut::Off => {}
     }
 }
 
@@ -103,7 +103,9 @@ pub async fn report_basis_fields(
         );
         report!(
             "{}  subgraph_hash: {}{}",
-            CYAN, field.acyclic_subgraph_hash, RESET
+            CYAN,
+            field.acyclic_subgraph_hash,
+            RESET
         );
         report!("{}  prompts: {:?}{}", CYAN, field.metadata.prompts, RESET);
         report!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
@@ -170,7 +172,9 @@ pub async fn report_basis_groups(
         report!("{}  total contexts: {}{}", MAGENTA, contexts.len(), RESET);
         report!(
             "{}  prompts: {:?}{}",
-            MAGENTA, group.metadata.prompts, RESET
+            MAGENTA,
+            group.metadata.prompts,
+            RESET
         );
         report!("{}-----------------------------------------------------------------------------------------------------{}", MAGENTA, RESET);
 
@@ -295,7 +299,9 @@ pub async fn report_basis_nodes(
             );
             report!(
                 "{}  prompts: {:?}{}",
-                GREEN, basis_node.metadata.prompts, RESET
+                GREEN,
+                basis_node.metadata.prompts,
+                RESET
             );
             report!("{}-----------------------------------------------------------------------------------------------------{}", GREEN, RESET);
 
@@ -303,7 +309,9 @@ pub async fn report_basis_nodes(
                 report!("{}  [Context {}]{}", GREEN, ctx_idx + 1, RESET);
                 report!(
                     "{}    Before: {:?}{}",
-                    GREEN, context.data_node.fields, RESET
+                    GREEN,
+                    context.data_node.fields,
+                    RESET
                 );
 
                 for (txn_idx, transformation) in basis_node.transformations.iter().enumerate() {
@@ -316,7 +324,10 @@ pub async fn report_basis_nodes(
                     );
                     report!(
                         "{}      field: {}, image: {}{}",
-                        GREEN, transformation.field, transformation.image, RESET
+                        GREEN,
+                        transformation.field,
+                        transformation.image,
+                        RESET
                     );
 
                     match transformation.transform(Arc::clone(&context.data_node)) {
@@ -414,7 +425,9 @@ pub async fn report_basis_networks(
         for (t_idx, traversal) in network.traversals.iter().enumerate() {
             report!(
                 "{} traversal metadata: {:?}{}",
-                CYAN, traversal.metadata, RESET
+                CYAN,
+                traversal.metadata,
+                RESET
             );
 
             let (Some(left), Some(right)) = (
@@ -511,7 +524,8 @@ pub async fn report_basis_networks(
                     if values.is_empty() {
                         report!(
                             "{}      Could not find target graph nodes within current network{}",
-                            CYAN, RESET
+                            CYAN,
+                            RESET
                         );
                         continue;
                     }
@@ -528,7 +542,8 @@ pub async fn report_basis_networks(
                         let Some(target) = meta_context.contexts_lookup.get(&graph_id) else {
                             report!(
                                 "{}        [no context for resulting graph node]{}",
-                                CYAN, RESET
+                                CYAN,
+                                RESET
                             );
                             continue;
                         };
@@ -622,7 +637,9 @@ pub async fn report_basis_graph(
     report!("{}  name: {:?}{}", YELLOW, basis_graph.name, RESET);
     report!(
         "{}  description: {:?}{}",
-        YELLOW, basis_graph.description, RESET
+        YELLOW,
+        basis_graph.description,
+        RESET
     );
     report!(
         "{}  lineage: {}{}",
@@ -638,7 +655,9 @@ pub async fn report_basis_graph(
     );
     report!(
         "{}  prompts: {:?}{}",
-        YELLOW, basis_graph.metadata.prompts, RESET
+        YELLOW,
+        basis_graph.metadata.prompts,
+        RESET
     );
     report!("{}-----------------------------------------------------------------------------------------------------{}", YELLOW, RESET);
 
@@ -671,7 +690,10 @@ pub async fn report_basis_graph(
         report!("{}{}    name: {}{}", YELLOW, indent, network.name, RESET);
         report!(
             "{}{}    description: {}{}",
-            YELLOW, indent, network.description, RESET
+            YELLOW,
+            indent,
+            network.description,
+            RESET
         );
         report!(
             "{}{}    lineage: {}{}",
@@ -682,11 +704,17 @@ pub async fn report_basis_graph(
         );
         report!(
             "{}{}    shape: {:?}{}",
-            YELLOW, indent, network.shape, RESET
+            YELLOW,
+            indent,
+            network.shape,
+            RESET
         );
         report!(
             "{}{}    prompts: {:?}{}",
-            YELLOW, indent, network.metadata.prompts, RESET
+            YELLOW,
+            indent,
+            network.metadata.prompts,
+            RESET
         );
 
         report!(
@@ -786,7 +814,10 @@ pub async fn report_translation_nodes(
             );
             report!(
                 "{}    field: {}, image: {}{}",
-                RED, transformation.field, transformation.image, RESET
+                RED,
+                transformation.field,
+                transformation.image,
+                RESET
             );
             report!("{}    procedure: {}{}", RED, transformation.forward, RESET);
         }

@@ -186,6 +186,7 @@ impl Xslt {
                 Arc::clone(&normalization_context),
                 candidates,
                 predicate,
+                &Variables::new(),
                 None,
             )?;
         }

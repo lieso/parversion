@@ -1,6 +1,8 @@
 use std::sync::{Arc, RwLock};
 
-use super::{Diagnostics, Selection, Value, Variables, XPathAxis, XPathPredicate, XPathSegment, Operand};
+use super::{
+    Diagnostics, Operand, Selection, Value, Variables, XPathAxis, XPathPredicate, XPathSegment,
+};
 use crate::graph_node::Graph;
 use crate::prelude::*;
 
@@ -407,6 +409,7 @@ pub fn traverse_using_xpath_predicate(
     normalization_context: Arc<RwLock<NormalizationContext>>,
     values: Vec<Value>,
     predicate: &XPathPredicate,
+    variables: &Variables,
     diagnostics: Option<&Diagnostics>,
 ) -> Result<Vec<Value>, Errors> {
     log::warn!("===== XPATH PREDICATE =====");
@@ -414,39 +417,50 @@ pub fn traverse_using_xpath_predicate(
     log::warn!("Input values count: {}", values.len());
 
     let result = match predicate {
-        XPathPredicate::Equals { lhs, rhs: Operand::Expr(rhs_expr) } => {
+        XPathPredicate::Equals {
+            lhs,
+            rhs: Operand::Expr(rhs_expr),
+        } => {
             let filtered: Vec<Value> = values
                 .into_iter()
                 .filter(|v| {
                     let left = lhs.evaluate(
                         Arc::clone(&normalization_context),
-                        &Variables::new(),
+                        variables,
                         Arc::clone(&v.graph),
                         diagnostics,
                     );
                     let right = rhs_expr.evaluate(
                         Arc::clone(&normalization_context),
-                        &Variables::new(),
+                        variables,
                         Arc::clone(&v.graph),
                         diagnostics,
                     );
                     match (left, right) {
                         (Ok(l), Ok(r)) => l.iter().any(|a| {
-                            r.iter().any(|b| string_value(a).is_some() && string_value(a) == string_value(b))
+                            r.iter().any(|b| {
+                                string_value(a).is_some() && string_value(a) == string_value(b)
+                            })
                         }),
-                        _ => false,
+                        (Err(e), _) | (_, Err(e)) => {
+                            log::error!("XPATH PREDICATE::Equals - operand failed: {:?}", e);
+                            false
+                        }
                     }
                 })
                 .collect();
             Ok(filtered)
         }
-        XPathPredicate::Equals { lhs, rhs: Operand::String(expected) } => {
+        XPathPredicate::Equals {
+            lhs,
+            rhs: Operand::String(expected),
+        } => {
             let filtered: Vec<Value> = values
                 .into_iter()
                 .filter(|v| {
                     lhs.evaluate(
                         Arc::clone(&normalization_context),
-                        &Variables::new(),
+                        variables,
                         Arc::clone(&v.graph),
                         diagnostics,
                     )
@@ -468,17 +482,22 @@ pub fn traverse_using_xpath_predicate(
             let filtered: Vec<Value> = values
                 .into_iter()
                 .filter(|v| {
-                    let Ok(target) = rhs.evaluate(
+                    let target = match rhs.evaluate(
                         Arc::clone(&normalization_context),
+                        variables,
                         Arc::clone(&v.graph),
                         diagnostics,
-                    ) else {
-                        return false;
+                    ) {
+                        Ok(target) => target,
+                        Err(e) => {
+                            log::error!("XPATH PREDICATE::Equals - rhs failed: {:?}", e);
+                            return false;
+                        }
                     };
 
                     lhs.evaluate(
                         Arc::clone(&normalization_context),
-                        &Variables::new(),
+                        variables,
                         Arc::clone(&v.graph),
                         diagnostics,
                     )
@@ -535,6 +554,7 @@ pub fn traverse_using_xpath_predicate(
                     Arc::clone(&normalization_context),
                     vec![value.clone()],
                     inner,
+                    variables,
                     diagnostics,
                 )?;
                 if matched.is_empty() {
@@ -979,6 +999,7 @@ pub fn traverse_using_xpath_predicate(
                     Arc::clone(&normalization_context),
                     acc,
                     predicate,
+                    variables,
                     diagnostics,
                 )
             })
@@ -1029,6 +1050,7 @@ pub fn traverse_using_xpath_predicate(
                     Arc::clone(&normalization_context),
                     values.clone(),
                     predicate,
+                    variables,
                     diagnostics,
                 )?;
                 extend_dedup(&mut out, matched);
@@ -1156,6 +1178,7 @@ pub fn traverse_using_xpath_segment(
                 Arc::clone(&normalization_context),
                 values,
                 predicate,
+                &Variables::new(),
                 diagnostics,
             );
             if let Ok(ref filtered) = result {
@@ -1188,7 +1211,9 @@ fn extend_dedup(out: &mut Vec<Value>, incoming: Vec<Value>) {
 
 fn string_value(v: &Value) -> Option<String> {
     match &v.selection {
-        Some(Selection::Attribute { value, .. }) | Some(Selection::String(value)) => Some(value.clone()),
+        Some(Selection::Attribute { value, .. }) | Some(Selection::String(value)) => {
+            Some(value.clone())
+        }
         _ => None,
     }
 }

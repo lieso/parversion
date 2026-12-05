@@ -45,7 +45,9 @@ fn parse_expr(tokens: &mut Peekable<IntoIter<Token>>) -> Result<Expr, Errors> {
                         }
                         let tail = parse_expr(tokens)?;
                         match tokens.next() {
-                            Some(Token::RParen) => return Ok(Expr::DottedList(items, Box::new(tail))),
+                            Some(Token::RParen) => {
+                                return Ok(Expr::DottedList(items, Box::new(tail)))
+                            }
                             _ => return Err(Errors::UnexpectedEndOfInput),
                         }
                     }

@@ -13,9 +13,7 @@ pub struct VoidReasoner {
 #[cfg(feature = "openrouter-reasoner")]
 impl VoidReasoner {
     pub fn new(prompts: PromptRegistry) -> Self {
-        VoidReasoner {
-            prompts,
-        }
+        VoidReasoner { prompts }
     }
 }
 

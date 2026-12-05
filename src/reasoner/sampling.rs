@@ -1,6 +1,6 @@
-use std::sync::{Arc, RwLock};
 use rand::rng;
 use rand::seq::SliceRandom;
+use std::sync::{Arc, RwLock};
 
 use crate::prelude::*;
 

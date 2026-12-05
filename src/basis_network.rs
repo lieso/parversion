@@ -69,7 +69,7 @@ impl BasisNetwork {
             normal_contexts,
             parent,
             normal_contexts_lookup,
-            self.semantic_content_types.clone()
+            self.semantic_content_types.clone(),
         ))
     }
 

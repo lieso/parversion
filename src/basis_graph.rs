@@ -43,8 +43,12 @@ impl BasisGraph {
         log::trace!("In apply");
 
         if self.graph_roots.is_empty() {
-            let normal_meta_context =
-                NormalMetaContext::new(HashMap::new(), Arc::clone(&parent), HashMap::new(), Vec::new());
+            let normal_meta_context = NormalMetaContext::new(
+                HashMap::new(),
+                Arc::clone(&parent),
+                HashMap::new(),
+                Vec::new(),
+            );
 
             return Ok(normal_meta_context);
         }
@@ -108,7 +112,9 @@ impl BasisGraph {
                             contexts: normal_meta_context.contexts.clone(),
                             graph_root: Arc::clone(&parent),
                             contexts_lookup: normal_meta_context.contexts_lookup.clone(),
-                            semantic_content_types: normal_meta_context.semantic_content_types.clone(),
+                            semantic_content_types: normal_meta_context
+                                .semantic_content_types
+                                .clone(),
                         };
 
                         Ok(Some(next_normal_meta_context))

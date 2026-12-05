@@ -66,7 +66,7 @@ async fn network_relationship_reflexive<R: Reasoner>(
     .await?;
     let user_prompt =
         get_user_prompt_reflexive(Arc::clone(&normalization_context), network.clone())?;
-    let capability = Capability::Classify;
+    let capability = Capability::XPath;
     let schema = serde_json::to_value(schemars::schema_for!(NetworkRelationshipSelfResponse))
         .expect("Failed to serialise NetworkRelationshipSelfResponse schema");
 

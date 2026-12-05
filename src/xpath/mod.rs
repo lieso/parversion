@@ -299,10 +299,7 @@ impl Operand {
                     Some(Selection::String(s)) => Operand::String(s.clone()),
                     _ => {
                         let n = first.to_number().ok_or_else(|| {
-                            Errors::XPathTraverseError(format!(
-                                "Non-numeric variable ${}",
-                                name
-                            ))
+                            Errors::XPathTraverseError(format!("Non-numeric variable ${}", name))
                         })?;
                         Operand::Number(n.to_string())
                     }
@@ -431,9 +428,9 @@ impl fmt::Display for Expr {
                 "{}({})",
                 name,
                 args.iter()
-                .map(|a| a.to_string())
-                .collect::<Vec<_>>()
-                .join(", ")
+                    .map(|a| a.to_string())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ),
             Expr::Filter { base, position } => format!("({})[{}]", base, position),
             Expr::Literal(text) => format!("'{}'", text),
@@ -447,6 +444,7 @@ impl Operand {
     pub fn evaluate(
         &self,
         normalization_context: Arc<RwLock<NormalizationContext>>,
+        variables: &Variables,
         start: Graph,
         diagnostics: Option<&Diagnostics>,
     ) -> Result<f64, Errors> {
@@ -459,18 +457,30 @@ impl Operand {
                 name
             ))),
             Operand::Arith { op, lhs, rhs } => {
-                let l = lhs.evaluate(normalization_context.clone(), start.clone(), diagnostics)?;
-                let r = rhs.evaluate(normalization_context.clone(), start.clone(), diagnostics)?;
+                let l = lhs.evaluate(
+                    normalization_context.clone(),
+                    variables,
+                    start.clone(),
+                    diagnostics,
+                )?;
+                let r = rhs.evaluate(
+                    normalization_context.clone(),
+                    variables,
+                    start.clone(),
+                    diagnostics,
+                )?;
                 Ok(match op {
                     ArithOp::Add => l + r,
                     ArithOp::Sub => l - r,
                 })
             }
             Operand::Expr(expr) => expr
-                .evaluate(normalization_context.clone(), &Variables::new(), start, diagnostics)?
+                .evaluate(normalization_context.clone(), variables, start, diagnostics)?
                 .first()
                 .and_then(|v| v.to_number())
-                .ok_or_else(|| Errors::XPathTraverseError("path operand is not numeric".to_string())),
+                .ok_or_else(|| {
+                    Errors::XPathTraverseError("path operand is not numeric".to_string())
+                }),
             Operand::String(_) => Err(Errors::XPathTraverseError(
                 "string operand used as a number".to_string(),
             )),
@@ -1387,7 +1397,9 @@ mod tests {
             "not(ancestor::i[1] = ancestor::div[@class='commtext c00']//i[1])",
         )
         .unwrap();
-        assert!(matches!(p, XPathPredicate::Not(ref inner) if matches!(**inner, XPathPredicate::Equals { .. })));
+        assert!(
+            matches!(p, XPathPredicate::Not(ref inner) if matches!(**inner, XPathPredicate::Equals { .. }))
+        );
     }
 
     #[test]
