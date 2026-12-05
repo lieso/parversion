@@ -963,6 +963,7 @@ pub fn traverse_using_xpath_predicate(
                         .traverse(
                             Arc::clone(&normalization_context),
                             Arc::clone(&graph),
+                            variables,
                             diagnostics,
                         )
                         .map(|found| !found.is_empty())
@@ -1067,6 +1068,7 @@ pub fn traverse_using_xpath_segment(
     normalization_context: Arc<RwLock<NormalizationContext>>,
     value: &Value,
     xpath_segment: &XPathSegment,
+    variables: &Variables,
     diagnostics: Option<&Diagnostics>,
 ) -> Result<Vec<Value>, Errors> {
     let graph = value.graph.clone();
@@ -1178,7 +1180,7 @@ pub fn traverse_using_xpath_segment(
                 Arc::clone(&normalization_context),
                 values,
                 predicate,
-                &Variables::new(),
+                variables,
                 diagnostics,
             );
             if let Ok(ref filtered) = result {

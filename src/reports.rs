@@ -11,7 +11,7 @@ use crate::group_analysis::resolve_context_groups;
 use crate::normalization_context::NormalizationContext;
 use crate::prelude::*;
 use crate::traversal::TraversalKind;
-use crate::xpath::XPath;
+use crate::xpath::{XPath, Variables};
 
 const CYAN: &str = "\x1b[36m";
 const MAGENTA: &str = "\x1b[35m";
@@ -512,6 +512,7 @@ pub async fn report_basis_networks(
                     let values = match xpath.traverse(
                         Arc::clone(&normalization_context),
                         Arc::clone(&source.graph_node),
+                        &Variables::new(),
                         None,
                     ) {
                         Ok(v) => v,

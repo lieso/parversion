@@ -8,7 +8,7 @@ use crate::graph_node::Graph;
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
 use crate::traversal::{Traversal, TraversalKind, TraversalMetadata};
-use crate::xpath::{Diagnostics as XPathDiagnostics, XPath};
+use crate::xpath::{Diagnostics as XPathDiagnostics, XPath, Variables};
 
 #[derive(Deserialize, Serialize, JsonSchema, Debug)]
 pub struct TraversalResponse {
@@ -243,6 +243,7 @@ fn generate_feedback(
             let target_values = xpath.traverse(
                 Arc::clone(&normalization_context),
                 Arc::clone(&context.graph_node),
+                &Variables::new(),
                 Some(&diagnostics),
             )?;
 

@@ -137,6 +137,12 @@ impl Xslt {
         log::info!("XSLT template pattern matched the starting node.");
 
         let mut variables: Variables = Variables::new();
+
+        variables.insert(
+            "current".to_string(),
+            vec![Value::from_graph(Arc::clone(&start))],
+        );
+
         let mut result: Vec<Value> = Vec::new();
 
         for instruction in &self.template.body {

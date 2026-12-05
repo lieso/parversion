@@ -561,7 +561,7 @@ impl XPath {
 
         let mut out = Vec::new();
         for s in starts {
-            out.extend(path.traverse(Arc::clone(&normalization_context), s, diagnostics)?);
+            out.extend(path.traverse(Arc::clone(&normalization_context), s, variables, diagnostics)?);
         }
         Ok(out)
     }
@@ -570,17 +570,20 @@ impl XPath {
         &self,
         normalization_context: Arc<RwLock<NormalizationContext>>,
         start: Graph,
+        variables: &Variables,
         diagnostics: Option<&Diagnostics>,
     ) -> Result<Vec<Value>, Errors> {
         let mut out = self.traverse_branch(
             Arc::clone(&normalization_context),
             Arc::clone(&start),
+            variables,
             diagnostics,
         )?;
         for branch in &self.union {
             let values = branch.traverse_branch(
                 Arc::clone(&normalization_context),
                 Arc::clone(&start),
+                variables,
                 diagnostics,
             )?;
             Self::extend_dedup(&mut out, values);
@@ -592,6 +595,7 @@ impl XPath {
         &self,
         normalization_context: Arc<RwLock<NormalizationContext>>,
         start: Graph,
+        variables: &Variables,
         diagnostics: Option<&Diagnostics>,
     ) -> Result<Vec<Value>, Errors> {
         use std::time::{SystemTime, UNIX_EPOCH};
@@ -680,6 +684,7 @@ impl XPath {
                         Arc::clone(&normalization_context),
                         value,
                         segment,
+                        variables,
                         diagnostics,
                     )
                 })
