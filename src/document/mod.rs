@@ -91,7 +91,7 @@ impl Document {
             return Err(Errors::DocumentNotProvided);
         }
 
-        let mut hash = Hash::from_str(&value);
+        let mut hash = Hash::from_items(vec![value.to_string()]);
         hash.finalize();
 
         if !options.regenerate {
