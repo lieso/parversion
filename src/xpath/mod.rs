@@ -151,6 +151,16 @@ impl Expr {
     pub fn from_str(s: &str) -> Result<Expr, Errors> {
         let s = s.trim();
 
+        // current() is the template's node; it is bound as the reserved variable $current
+        let owned;
+        let s = match s.strip_prefix("current()") {
+            Some(rest) => {
+                owned = format!("$current{}", rest);
+                owned.as_str()
+            }
+            None => s,
+        };
+
         // 'text' or "text"
         if let Some(inner) = s
             .strip_prefix('\'')
@@ -330,7 +340,9 @@ impl Operand {
         }
 
         if let Some(name) = s.strip_prefix('$') {
-            return Ok(Operand::Variable(name.to_string()));
+            if !name.contains('/') {
+                return Ok(Operand::Variable(name.to_string()));
+            }
         }
         if s.parse::<f64>().is_ok() {
             return Ok(Operand::Number(s.to_string()));
@@ -1403,5 +1415,11 @@ mod tests {
     #[test]
     fn substring_after_empty_needle_returns_whole_string() {
         assert_eq!(substring_after("abc", ""), "abc");
+    }
+
+    #[test]
+    fn operand_accepts_current_path() {
+        let op = Operand::from_str("current()/@href").unwrap();
+        assert!(matches!(op, Operand::Expr(_)));
     }
 }
