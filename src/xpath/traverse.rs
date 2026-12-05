@@ -415,10 +415,17 @@ pub fn traverse_using_xpath_predicate(
 
     let result = match predicate {
         XPathPredicate::Equals { lhs, rhs } => {
-            let target = rhs.evaluate()?;
             let filtered: Vec<Value> = values
                 .into_iter()
                 .filter(|v| {
+                    let Ok(target) = rhs.evaluate(
+                        Arc::clone(&normalization_context),
+                        Arc::clone(&v.graph),
+                        diagnostics,
+                    ) else {
+                        return false;
+                    };
+
                     lhs.evaluate(
                         Arc::clone(&normalization_context),
                         &Variables::new(),

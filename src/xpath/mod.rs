@@ -214,6 +214,7 @@ pub enum Operand {
         lhs: Box<Operand>,
         rhs: Box<Operand>,
     },
+    Expr(Expr),
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Hash, Eq, PartialEq)]
@@ -244,6 +245,7 @@ impl Operand {
                 lhs: Box::new(lhs.substitute(variables)?),
                 rhs: Box::new(rhs.substitute(variables)?),
             },
+            Operand::Expr(expr) => Operand::Expr(expr.substitute(variables)?),
         })
     }
 
@@ -274,10 +276,8 @@ impl Operand {
         if s.parse::<f64>().is_ok() {
             return Ok(Operand::Number(s.to_string()));
         }
-        Err(Errors::XPathParseError(format!(
-            "Unsupported operand: {}",
-            s
-        )))
+
+        Ok(Operand::Expr(Expr::from_str(s)?))
     }
 }
 
@@ -338,7 +338,12 @@ impl fmt::Display for Expr {
 }
 
 impl Operand {
-    pub fn evaluate(&self) -> Result<f64, Errors> {
+    pub fn evaluate(
+        &self,
+        normalization_context: Arc<RwLock<NormalizationContext>>,
+        start: Graph,
+        diagnostics: Option<&Diagnostics>,
+    ) -> Result<f64, Errors> {
         match self {
             Operand::Number(n) => n
                 .parse::<f64>()
@@ -348,13 +353,18 @@ impl Operand {
                 name
             ))),
             Operand::Arith { op, lhs, rhs } => {
-                let l = lhs.evaluate()?;
-                let r = rhs.evaluate()?;
+                let l = lhs.evaluate(normalization_context.clone(), start.clone(), diagnostics)?;
+                let r = rhs.evaluate(normalization_context.clone(), start.clone(), diagnostics)?;
                 Ok(match op {
                     ArithOp::Add => l + r,
                     ArithOp::Sub => l - r,
                 })
             }
+            Operand::Expr(expr) => expr
+                .evaluate(normalization_context.clone(), &Variables::new(), start, diagnostics)?
+                .first()
+                .and_then(|v| v.to_number())
+                .ok_or_else(|| Errors::XPathTraverseError("path operand is not numeric".to_string())),
         }
     }
 }
@@ -371,6 +381,7 @@ impl fmt::Display for Operand {
                 };
                 format!("{} {} {}", lhs, sym, rhs)
             }
+            Operand::Expr(expr) => expr.to_string(),
         };
 
         write!(f, "{}", s)
@@ -1240,3 +1251,25 @@ fn rightmost_top_level_op(s: &str) -> Option<(usize, ArithOp)> {
     }
     found
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn operand_accepts_path_expression() {
+        let op = Operand::from_str("ancestor::div[@class='commtext c00']//i[1]").unwrap();
+        assert!(matches!(op, Operand::Expr(_)));
+    }
+
+    #[test]
+    fn predicate_accepts_negated_path_equality() {
+        let p = XPathPredicate::from_str(
+            "not(ancestor::i[1] = ancestor::div[@class='commtext c00']//i[1])",
+        )
+        .unwrap();
+        assert!(matches!(p, XPathPredicate::Not(ref inner) if matches!(**inner, XPathPredicate::Equals { .. })));
+    }
+}
+
+
