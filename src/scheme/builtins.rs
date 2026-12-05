@@ -199,7 +199,7 @@ pub fn memv(values: Vec<Value>) -> Result<Value, Errors> {
     })
 }
 
-fn eqv(a: &Value, b: &Value) -> bool {
+pub fn eqv(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Integer(x), Value::Integer(y)) => x == y,
         (Value::Float(x), Value::Float(y)) => x == y,
@@ -207,6 +207,11 @@ fn eqv(a: &Value, b: &Value) -> bool {
         (Value::Bool(x), Value::Bool(y)) => x == y,
         _ => false,
     }
+}
+
+pub fn eqv_p(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 2)?;
+    Ok(Value::Bool(eqv(&values[0], &values[1])))
 }
 
 pub fn digit_char_p(values: Vec<Value>) -> Result<Value, Errors> {
