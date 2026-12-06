@@ -3,47 +3,136 @@ use serde_json::{Map, Value};
 use crate::data_node::{DataNodeFields, FieldValue};
 use crate::prelude::*;
 
-pub struct Json;
+#[derive(Clone, Debug)]
+pub struct Json {
+    pub network_name: Option<String>,
+    pub key: Option<String>,
+    pub value: Option<Value>,
+    pub children: Vec<Json>,
+}
 
 impl Json {
-    pub fn get_network_name(map: &Map<String, Value>) -> String {
+    pub fn from_serde_map(map: Map<String, Value>) -> Self {
         if map.len() == 1 {
-            if let Some((key, val)) = map.iter().next() {
-                match val {
-                    Value::Object(_) => return key.clone(),
-                    Value::Array(arr) if arr.iter().any(|e| e.is_object()) => return key.clone(),
-                    _ => {}
+            let (key, val) = map.into_iter().next().unwrap();
+
+            match val {
+                Value::Object(obj) => {
+                    let children = obj
+                        .iter()
+                        .map(|(inner_key, inner_val)| {
+                            let mut map = Map::new();
+                            map.insert(inner_key.clone(), inner_val.clone());
+
+                            Self::from_serde_map(map)
+                        })
+                        .collect();
+
+                    Self {
+                        network_name: Some(key.clone()),
+                        key: None,
+                        value: None,
+                        children
+                    }
+                }
+                Value::Array(arr) => {
+                    let mut objects = Vec::new();
+                    let mut scalars = Vec::new();
+
+                    for element in arr {
+                        match element {
+                            Value::Object(map) => objects.push(map),
+                            other => scalars.push(other),
+                        }
+                    }
+
+                    let children = objects
+                        .into_iter()
+                        .map(|obj| {
+                            let mut map = Map::new();
+                            map.insert(key.clone(), serde_json::Value::Object(obj));
+
+                            Self::from_serde_map(map)
+                        })
+                        .collect();
+
+                    if scalars.is_empty() {
+                        Self {
+                            network_name: None,
+                            key: None,
+                            value: None,
+                            children,
+                        }
+                    } else {
+                        Self {
+                            network_name: None,
+                            key: Some(key.clone()),
+                            value: Some(Value::Array(scalars)),
+                            children,
+                        }
+                    }
+                }
+                scalar => Self {
+                    network_name: None,
+                    key: Some(key.clone()),
+                    value: Some(scalar.clone()),
+                    children: Vec::new(),
                 }
             }
+        } else {
+            let children = map
+                .iter()
+                .map(|(key, value)| {
+                    let mut map = Map::new();
+                    map.insert(key.clone(), value.clone());
+
+                    Self::from_serde_map(map)
+                })
+                .collect();
+
+            Self {
+                network_name: None,
+                key: None,
+                value: None,
+                children,
+            }
         }
-        String::new()
     }
 
-    pub fn to_string(map: &Map<String, Value>) -> String {
-        map.keys().cloned().collect::<Vec<_>>().join(", ")
+    pub fn get_network_name(&self) -> String {
+        self.network_name.clone().unwrap_or(String::new())
     }
 
-    pub fn get_description(map: &Map<String, Value>) -> String {
-        map.keys()
-            .map(|k| k.as_str())
-            .collect::<Vec<_>>()
-            .join(", ")
+    pub fn to_string(&self) -> String {
+        if let Some(network_name) = self.network_name.clone() {
+            if let Some(key) = &self.key {
+                format!("{{ {}: {{ {}: {} }} }}", network_name, key, self.value.clone().unwrap_or(Value::String("null".to_string())))
+            } else {
+                format!("{{ {}: {{}} }}", network_name)
+            }
+        } else {
+            if let Some(key) = &self.key {
+                format!("{{ {}: {} }}", key, self.value.clone().unwrap_or(Value::String("null".to_string())))
+            } else {
+                String::from("null")
+            }
+        }
     }
 
-    pub fn get_fields(map: &Map<String, Value>) -> DataNodeFields {
-        map.iter()
-            .flat_map(|(k, v)| -> Vec<(String, FieldValue)> {
-                match v {
-                    Value::Object(_) => vec![],
-                    Value::Array(arr) if arr.iter().any(|e| e.is_object()) => vec![],
-                    Value::Array(arr) => arr
-                        .iter()
-                        .map(|e| (k.clone(), Self::serde_value_to_field_value(e)))
-                        .collect(),
-                    scalar => vec![(k.clone(), Self::serde_value_to_field_value(scalar))],
-                }
-            })
-            .collect()
+    pub fn get_description(&self) -> String {
+        self.to_string()
+    }
+
+    pub fn get_fields(&self) -> DataNodeFields {
+        let mut fields = DataNodeFields::new();
+
+        if let Some(key) = &self.key {
+            let field_value = Self::serde_value_to_field_value(&self.value.clone().unwrap());
+
+            fields.insert(key.clone(), field_value);
+        }
+
+        fields
     }
 
     fn serde_value_to_field_value(value: &Value) -> FieldValue {
@@ -59,68 +148,11 @@ impl Json {
         }
     }
 
-    pub fn get_attribute_value(map: &Map<String, Value>, attribute: &str) -> Option<String> {
-        match map.get(attribute)? {
-            Value::String(s) => Some(s.clone()),
-            Value::Number(n) => Some(n.to_string()),
-            Value::Bool(b) => Some(b.to_string()),
-            Value::Null => Some("null".to_string()),
-            Value::Object(_) => None,
-            Value::Array(arr) if arr.iter().any(|e| e.is_object()) => None,
-            Value::Array(arr) => Some(
-                arr.iter()
-                    .map(|e| e.to_string())
-                    .collect::<Vec<_>>()
-                    .join(","),
-            ),
-        }
-    }
+    pub fn get_hash(&self) -> Hash {
+        let items = vec![self.key.clone().unwrap_or("null".to_string())];
+        let mut hash = Hash::from_items(items);
+        hash.finalize();
 
-    pub fn get_children(map: &Map<String, Value>) -> Vec<Map<String, Value>> {
-        if map.len() == 1 {
-            if let Some((_, Value::Array(arr))) = map.iter().next() {
-                return arr
-                    .iter()
-                    .filter_map(|e| {
-                        if let Value::Object(m) = e {
-                            Some(m.clone())
-                        } else {
-                            None
-                        }
-                    })
-                    .collect();
-            }
-
-            if let Some((_, Value::Object(inner))) = map.iter().next() {
-                return vec![inner.clone()];
-            }
-        }
-
-        map.iter()
-            .flat_map(|(k, v)| match v {
-                Value::Object(_) => {
-                    let mut wrapper = Map::new();
-                    wrapper.insert(k.clone(), v.clone());
-                    vec![wrapper]
-                }
-                Value::Array(arr) if arr.iter().any(|e| e.is_object()) => {
-                    let mut wrapper = Map::new();
-                    wrapper.insert(k.clone(), Value::Array(arr.clone()));
-                    vec![wrapper]
-                }
-                _ => vec![],
-            })
-            .collect()
-    }
-
-    pub fn get_hash(map: &Map<String, Value>) -> Hash {
-        let mut keys: Vec<&String> = map.keys().collect();
-        keys.sort();
-        let key_str = keys
-            .iter()
-            .map(|s| s.as_str())
-            .collect::<Vec<_>>()
-            .join(",");
-        Hash::from_str(&format!("object:{}", key_str))
+        hash
     }
 }

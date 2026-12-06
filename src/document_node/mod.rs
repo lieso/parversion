@@ -1,3 +1,5 @@
+use serde_json::{Map, Value};
+
 use crate::data_node::DataNodeFields;
 use crate::document::DocumentType;
 use crate::prelude::*;
@@ -11,7 +13,7 @@ use xml::Xml;
 #[derive(Clone, Debug)]
 pub enum DocumentNodeData {
     Xml(xmltree::XMLNode),
-    Json(serde_json::Map<String, serde_json::Value>),
+    Json(json::Json),
 }
 
 #[derive(Clone, Debug)]
@@ -21,6 +23,10 @@ pub struct DocumentNode {
 }
 
 impl DocumentNode {
+    pub fn from_serde_map(map: Map<String, Value>) -> Json {
+        Json::from_serde_map(map)
+    }
+
     pub fn new(data: DocumentNodeData) -> Self {
         DocumentNode {
             id: ID::new(),
@@ -31,7 +37,7 @@ impl DocumentNode {
     pub fn get_network_name(&self) -> String {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_network_name(node),
-            DocumentNodeData::Json(map) => Json::get_network_name(map),
+            DocumentNodeData::Json(json) => json.get_network_name(),
         }
     }
 
@@ -45,28 +51,28 @@ impl DocumentNode {
     pub fn to_string(&self) -> String {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::to_string(node),
-            DocumentNodeData::Json(map) => Json::to_string(map),
+            DocumentNodeData::Json(json) => json.to_string(),
         }
     }
 
     pub fn to_string_components(&self) -> (String, Option<String>) {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::to_string_components(node),
-            DocumentNodeData::Json(map) => (Json::to_string(map), None),
+            DocumentNodeData::Json(map) => todo!(),
         }
     }
 
     pub fn get_fields(&self) -> DataNodeFields {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_fields(node),
-            DocumentNodeData::Json(map) => Json::get_fields(map),
+            DocumentNodeData::Json(json) => json.get_fields(),
         }
     }
 
     pub fn get_attribute_value(&self, attribute: &str) -> Option<String> {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_attribute_value(node, attribute),
-            DocumentNodeData::Json(map) => Json::get_attribute_value(map, attribute),
+            DocumentNodeData::Json(map) => None,
         }
     }
 
@@ -83,24 +89,24 @@ impl DocumentNode {
                 .into_iter()
                 .map(|xml_node| DocumentNode::new(DocumentNodeData::Xml(xml_node)))
                 .collect(),
-            DocumentNodeData::Json(map) => Json::get_children(map)
+            DocumentNodeData::Json(json) => json.children.clone()
                 .into_iter()
-                .map(|child_map| DocumentNode::new(DocumentNodeData::Json(child_map)))
-                .collect(),
+                .map(|json| DocumentNode::new(DocumentNodeData::Json(json)))
+                .collect()
         }
     }
 
     pub fn get_element_name(&self) -> String {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_element_name(node),
-            DocumentNodeData::Json(map) => Json::get_network_name(map),
+            DocumentNodeData::Json(map) => unimplemented!(),
         }
     }
 
     pub fn get_hash(&self) -> Hash {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_hash(node),
-            DocumentNodeData::Json(map) => Json::get_hash(map),
+            DocumentNodeData::Json(json) => json.get_hash(),
         }
     }
 }

@@ -577,7 +577,10 @@ impl Json {
             serde_json::from_str(&data).map_err(|e| Errors::JsonParseError(e.to_string()))?;
 
         match value {
-            serde_json::Value::Object(map) => Ok(DocumentNode::new(DocumentNodeData::Json(map))),
+            serde_json::Value::Object(map) => {
+                let json = DocumentNode::from_serde_map(map);
+                Ok(DocumentNode::new(DocumentNodeData::Json(json)))
+            }
             _ => Err(Errors::JsonParseError(
                 "JSON root must be an object".to_string(),
             )),
