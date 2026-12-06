@@ -71,7 +71,7 @@ impl Reasoner for OpenRouterReasoner {
         let (model, effort) = match capability {
             Capability::Text => ("gpt-6-luna", Effort::Low),
             Capability::Label => ("deepseek-v4.1-flash-1017", Effort::Low),
-            Capability::Classify => ("deepseek-v4.1-flash-1017", Effort::Low),
+            Capability::Classify => ("gpt-6-luna", Effort::Low),
             Capability::XPath => ("claude-haiku-5.5", Effort::Xhigh),
             Capability::Scheme => ("claude-haiku-5.5", Effort::Xhigh),
         };
