@@ -495,20 +495,8 @@ impl Json {
                             Arc::clone(child),
                             next_network_name,
                             context_string_target_ids,
-                            &mut inner_result,
+                            result,
                         );
-
-                        let inner_result_value = inner_result.clone();
-
-                        if result.is_object() && result.as_object().unwrap().is_empty() {
-                            *result = inner_result;
-                        } else if result.is_array() {
-                            if let Value::Array(ref mut arr) = result {
-                                arr.push(inner_result_value.clone());
-                            }
-                        } else {
-                            *result = json!(vec![result.clone(), inner_result_value.clone()]);
-                        }
                     } else {
                         let mut inner_result: Value = Value::Object(Map::new());
 
