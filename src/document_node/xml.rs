@@ -7,7 +7,7 @@ use crate::prelude::*;
 pub struct Xml;
 
 impl Xml {
-    pub fn get_name(xml_node: &XMLNode) -> String {
+    pub fn get_network_name(xml_node: &XMLNode) -> String {
         match xml_node {
             XMLNode::Element(element) => element.name.clone(),
             _ => String::from("text"),

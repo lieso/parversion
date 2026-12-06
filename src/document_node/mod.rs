@@ -28,10 +28,10 @@ impl DocumentNode {
         }
     }
 
-    pub fn get_name(&self) -> String {
+    pub fn get_network_name(&self) -> String {
         match &self.data {
-            DocumentNodeData::Xml(node) => Xml::get_name(node),
-            DocumentNodeData::Json(map) => Json::get_name(map),
+            DocumentNodeData::Xml(node) => Xml::get_network_name(node),
+            DocumentNodeData::Json(map) => Json::get_network_name(map),
         }
     }
 
@@ -93,7 +93,7 @@ impl DocumentNode {
     pub fn get_element_name(&self) -> String {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_element_name(node),
-            DocumentNodeData::Json(map) => Json::get_name(map),
+            DocumentNodeData::Json(map) => Json::get_network_name(map),
         }
     }
 

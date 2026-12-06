@@ -6,7 +6,7 @@ use crate::prelude::*;
 pub struct Json;
 
 impl Json {
-    pub fn get_name(map: &Map<String, Value>) -> String {
+    pub fn get_network_name(map: &Map<String, Value>) -> String {
         if map.len() == 1 {
             if let Some((key, val)) = map.iter().next() {
                 match val {

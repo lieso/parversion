@@ -55,7 +55,7 @@ impl Html {
                             lineage,
                             lock.get_fields(),
                             lock.get_description(),
-                            lock.get_name(),
+                            lock.get_network_name(),
                         )
                     };
 
