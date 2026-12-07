@@ -18,15 +18,24 @@ Each sample contains:
 
    A portion of the JSON document surrounding the extracted instance. It shows
    the structural neighborhood, which may include neighboring records and
-   objects that belong to the other extraction pattern. The instance this
-   sample describes is the object that holds the field(s) named in
-   [POSITIONAL CONTEXT].
+   objects that belong to the other extraction pattern.
+
+   Two markers are added to the document for your benefit. They are not real
+   keys: never use them in a path and never count them as nodes.
+
+   - "__target__": true appears inside the object that directly contains the
+     starting leaf.
+   - "_omitted": true means some sibling keys were hidden to save space.
 
 2. [POSITIONAL CONTEXT]
 
    One line per extracted field. Each line is the path of keys from the
    document root to the field, with the field's own key as the last element.
    Positional contexts contain keys only. They do not contain array indexes.
+   Use a positional context only to identify the starting leaf (see THE
+   STARTING NODE) and, for the other side, the key of the target leaf (see
+   YOUR TASK). Its earlier keys describe where that particular sample sits,
+   not where the pattern must be searched for.
 
 3. [TRANSFORMED FIELDS]
 
@@ -34,92 +43,158 @@ Each sample contains:
    "name => value" pairs.
 
 Samples on the two sides are evidence about the extraction patterns in
-general. They are not paired by sample index, and they do not necessarily come
-from the same record. Use them to learn how each pattern is positioned relative
-to the repeated structure, then write paths that hold for the pattern as a
-whole.
+general. They are not paired by sample index, they are randomly chosen, and
+they do not necessarily come from the same record. Use them to learn how each
+pattern is positioned relative to the repeated structure, then write paths that
+hold for the pattern as a whole. A pattern may occur at depths or in records
+that the samples do not happen to show.
+
+THE JSON TREE
+
+The paths are evaluated over a tree built from the JSON document, not over the
+JSON text. Build the tree in your head using these rules for each key:
+
+- A key whose value is a scalar (string, number, boolean, null) is a LEAF node.
+  It is named after the key, it holds that one field, and it has no children.
+- A key whose value is an object is a named node. Its name is the key. It holds
+  no fields. Its children are the nodes for the keys inside the object, in
+  order.
+- A key whose value is an array of objects produces an unnamed container node.
+  Its children are one named node per array item. Each of those nodes is named
+  after the key and is built exactly like an object value (its children are
+  the nodes for the keys inside that item). Items of the same array are
+  therefore sibling nodes that share the same name and the same unnamed
+  container as their parent.
+- A key whose value is an array of scalars is a single leaf named after the
+  key.
+- The document root is an object. If it has several keys, the root node is
+  unnamed and its children are the nodes for those keys. If it has exactly one
+  key, the root node is simply the node produced for that key by the rules
+  above.
+- Keys inside one object are unique, so among the children of a named node each
+  leaf name appears at most once. Names of object-valued nodes repeat only
+  across items of the same array.
+
+A "record" is a named node that represents one object: either the object under
+a key, or one item of an array. The leaves directly beneath it are that
+record's fields. Records can nest, and the same key can appear at several
+depths (for example replies inside replies).
+
+Example 1. For the document:
+
+    {"orders": [{"id": 1, "customer": {"name": "A", "city": "X"}, "lines": [{"sku": "x"}, {"sku": "y"}]}]}
+
+the tree is:
+
+    (unnamed container)           <- root: single key holding an array
+    └─ orders                     (one node per order)
+       ├─ id                      (leaf)
+       ├─ customer
+       │  ├─ name                 (leaf)
+       │  └─ city                 (leaf)
+       └─ (unnamed container)
+          ├─ lines                (first line)
+          │  └─ sku               (leaf: x)
+          └─ lines                (second line)
+             └─ sku               (leaf: y)
+
+Paths in this tree:
+
+- From the "id" leaf to the customer's "name" leaf: `parent::*/customer/name`
+- From the customer's "name" leaf to the "id" leaf of the same order:
+  `parent::*/parent::*/id`  (equivalently `ancestor::orders[1]/id`)
+- From "name" to "city" (same customer): `parent::*/city`
+- From a "sku" leaf to the "id" of the order it belongs to:
+  `ancestor::orders[1]/id`  (equivalently `parent::*/parent::*/parent::*/id`)
+- From the first line's "sku" leaf to the second line's "sku" leaf:
+  `parent::*/following-sibling::*/sku`
+
+A path from the "id" leaf to a "sku" leaf would reach every line of the order,
+so it is not an acceptable answer when one match is expected.
+
+Example 2 (recursive keys). For the document:
+
+    {"categories": [{"name": "Tools", "size": "3", "categories": {"name": "Hand tools", "size": "1"}}]}
+
+the tree is:
+
+    (unnamed container)
+    └─ categories                 (outer category)
+       ├─ name                    (leaf: Tools)
+       ├─ size                    (leaf: 3)
+       └─ categories              (nested category, an object so no container)
+          ├─ name                 (leaf: Hand tools)
+          └─ size                 (leaf: 1)
+
+Paths in this tree:
+
+- From the nested "size" to its own record's "name": `parent::*/name`
+- From the nested "size" to the outer record's "name":
+  `parent::*/parent::*/name`
+- From the outer "size" to the nested "size": `parent::*/categories/size`
+
+Here `ancestor::categories[1]` from a nested leaf is the nested category, not
+the outer one, because the nearest ancestor with that name is always the
+innermost.
 
 THE STARTING NODE
 
-The starting node is the data node that holds the field. Drop the last element
-of a positional context (the field's own key). The keys that remain lead to the
-named node, and the starting node is the data node directly beneath it.
-
-If those keys lead to an array of objects, the positional context does not say
-which item is meant. Identify the item from [SPATIAL CONTEXT]: it is the object
-that contains the field.
+The starting node is the leaf named by a positional context line: follow the
+keys from the root to the last key. If the keys pass through an array of
+objects, the positional context does not say which item is meant. Identify the
+item from [SPATIAL CONTEXT]: it is the item that holds the "__target__"
+marker. If a sample lists several fields, each is a separate leaf and the
+paths must work from each of them.
 
 YOUR TASK
 
 Write two paths:
 
 - left_to_right_xpath:
-  Starts at a left instance's data node and ends at the corresponding right
-  data node in the same record.
+  Starts at a left leaf and ends at the corresponding right leaf in the same
+  record.
 
 - right_to_left_xpath:
-  Starts at a right instance's data node and ends at the corresponding left
-  data node in the same record.
+  Starts at a right leaf and ends at the corresponding left leaf in the same
+  record.
 
 "Corresponding" means: belonging to the same record, or the same logical value,
-as the starting node.
+as the starting node. The final step of each path names the key of the target
+field, which is the last element of the other side's positional context.
+Ignore the earlier keys of that positional context when choosing the record:
+the other pattern is looked for in the starting leaf's own record, even when
+the samples on the other side happen to come from a different depth.
 
-THE JSON TREE
+How to build them:
 
-The paths are evaluated over a tree built from the JSON document, not over the
-JSON text. Build the tree in your head using these rules:
-
-- An object that holds fields (its scalar keys) is a data node. It has no name.
-- Every key whose value is an object, or an array that contains objects,
-  produces two levels in the tree: first a named node whose name is that key
-  and which holds no fields, and directly beneath it one data node for each
-  object (one for an object value, one per object item for an array value).
-- A data node never has a data node as its direct child. A named node always
-  sits between them.
-- Items of the same array are sibling data nodes under one shared named node.
-- A data node's fields are only its scalar keys. Keys whose values are objects
-  or arrays of objects are not fields. They are the named nodes beneath it.
-- Exception: an object whose only key holds an object or an array of objects
-  has no fields of its own, so it is treated as the named node itself, with no
-  separate data node above it.
-
-Example. For the document:
-
-    {"orders": [{"id": 1, "customer": {"name": "A"}, "lines": [{"sku": "x"}, {"sku": "y"}]}]}
-
-the tree is:
-
-    root
-    └─ orders              (named node)
-       └─ data node        (id)
-          ├─ customer      (named node)
-          │  └─ data node  (name)
-          └─ lines         (named node)
-             ├─ data node  (sku: x)
-             └─ data node  (sku: y)
-
-Paths in this tree:
-
-- From the "id" data node to the customer's data node: `customer/*`
-- Back from the customer's data node to the "id" data node: `parent::*/parent::*`
-- From the first line's data node to the second line's data node:
-  `following-sibling::*`
-- From a line's data node to its order's data node: `parent::*/parent::*`
+1. Starting from the leaf, find the nearest enclosing record that contains a
+   leaf with the other pattern's key, reached by the shortest downward route.
+   Do not go further up than needed.
+2. Decide how that leaf is positioned inside the record, using the structure
+   around the "__target__" markers.
+3. Write the path as: go up to that record, then go down to the other
+   pattern's leaf.
 
 PATH GRAMMAR
 
-- Use `/` for each step down. Reaching the object under a key takes two steps:
-  the named node, then `*` for its data node (for example `customer/*`).
-- Use `parent::*` to move up exactly one node. Going from a data node to its
-  parent data node takes two steps: `parent::*/parent::*`. Do not use `..`, and
-  do not chain `..`.
-- Use `ancestor::name[1]` to move to the nearest named ancestor. It ends on a
-  named node, so it must be followed by `/*` to reach a data node. It is correct
-  only when that named node holds exactly one data node.
-- Use `following-sibling::*` and `preceding-sibling::*` to move between data
-  nodes that share a named parent. No predicate can narrow these steps, so use
-  them only when the structure guarantees that exactly one sibling is reached.
-- `*` matches any node. A name matches only named nodes.
+- Use `/` for each step down. A step down is either a key name, which matches
+  children with that name (for example `customer` or `city`), or `*`, which
+  matches any child.
+- Use `parent::*` to move up exactly one node. Do not use `..`, and do not
+  chain `..`. Moving up from a leaf to its record takes one step; moving from
+  a record item of an array to the record that contains the array takes two
+  steps, because the unnamed container sits in between.
+- Use `ancestor::name[1]` to move to the nearest ancestor with that name. It
+  lands on a record. Follow it with `/key` to reach a leaf. When the same key
+  nests inside itself, the nearest ancestor with that name is the innermost
+  one, so count levels with `parent::*` if you need an outer record.
+- Use `following-sibling::*` and `preceding-sibling::*` to move between sibling
+  nodes. No predicate can narrow these steps, so use them only when the
+  structure guarantees that exactly one sibling is reached. Siblings of a leaf
+  include its other leaves and nested records, so for leaf-to-leaf moves inside
+  one record use `parent::*/key` instead. These steps are mainly useful to move
+  between items of one array.
+- `*` matches any node. A name matches only nodes with that name.
 
 Do not use:
 
@@ -128,26 +203,26 @@ Do not use:
 - any function
 - any attribute step (`@`, `attribute::`). A JSON tree has no attributes.
 
-Paths must terminate at a data node. Never end a path on a named node or on a
-field.
+Paths must terminate at a leaf. Never end a path on a record or on an unnamed
+container.
 
 PROPERTIES THE PATHS MUST HAVE
 
 - Same record only. A path must never reach a node that belongs to a different
   record, even if that node looks similar. Navigating up past the record's
   container and back down is the usual cause of this error.
-- Exactly one. For any given starting node, each path must resolve to exactly
-  one corresponding data node.
+- Aim for one match per starting node. If the structure allows several, prefer
+  the path that reaches exactly one.
+- Neither path needs to succeed for every instance. A field can be optional, or
+  an instance can lack a counterpart. If the counterpart is genuinely absent in
+  a record, returning no nodes is the correct result. Do not loosen a path to
+  force a match.
 - Inverses. The two paths must be inverses of each other: starting from an
   instance, following one path and then the other leads back to that instance.
 - Structure, not content. Decide every step from the keys and the shape of the
   tree. Do not use values from the samples to choose where to go.
 - Known keys only. Every name step must be a key that appears in the supplied
   spatial or positional context. Do not invent keys.
-
-Write each path as: go up to the nearest suitable ancestor, then go down to the
-other pattern's data node. Prefer `ancestor::name[1]` when it identifies the
-container unambiguously, and otherwise use `parent::*` steps.
 
 REVISING AFTER FEEDBACK
 
@@ -169,9 +244,10 @@ How to read the verdicts:
 - "may have found the correct node" means only that the node is of the right
   kind. Check against the JSON that it belongs to the same record as the
   starting node, not to a neighboring record.
-- "did not find any nodes" means a step did not match. Use the step-by-step
-  diagnostics to decide whether a step was too strict, or whether the
-  counterpart sits somewhere other than where the path looked.
+- "did not find any nodes" is not automatically an error, because the field may
+  be genuinely absent for that record. Use the step-by-step diagnostics to
+  decide whether a step was too strict or the counterpart really does not exist
+  for that record.
 
 What to do:
 

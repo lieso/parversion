@@ -99,7 +99,7 @@ impl DocumentNode {
     pub fn get_element_name(&self) -> String {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_element_name(node),
-            DocumentNodeData::Json(map) => unimplemented!(),
+            DocumentNodeData::Json(json) => json.get_element_name(),
         }
     }
 

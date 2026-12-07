@@ -12,6 +12,13 @@ pub struct Json {
 }
 
 impl Json {
+    pub fn get_element_name(&self) -> String {
+        self.network_name
+            .clone()
+            .or_else(|| self.key.clone())
+            .unwrap_or_default()
+    }
+
     pub fn from_serde_map(map: Map<String, Value>) -> Self {
         if map.len() == 1 {
             let (key, val) = map.into_iter().next().unwrap();
@@ -149,8 +156,13 @@ impl Json {
     }
 
     pub fn get_hash(&self) -> Hash {
-        let items = vec![self.key.clone().unwrap_or("null".to_string())];
-        let mut hash = Hash::from_items(items);
+        let item = match (&self.network_name, &self.key) {
+            (Some(name), _) => format!("named:{}", name),
+            (None, Some(key)) => format!("leaf:{}", key),
+            (None, None) => "container".to_string(),
+        };
+
+        let mut hash = Hash::from_items(vec![item]);
         hash.finalize();
 
         hash
