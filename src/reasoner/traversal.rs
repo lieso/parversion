@@ -111,7 +111,7 @@ async fn determine_traversal<R: Reasoner>(
     };
     let document_lineage = read_lock!(meta_context.graph_root).lineage.clone();
     let system_prompt =
-        get_system_prompt(reasoner, document_lineage, PromptName::Traversal).await?;
+        get_system_prompt(reasoner, document_lineage, PromptName::TraversalXPath).await?;
     let schema = serde_json::to_value(schemars::schema_for!(TraversalResponse))
         .expect("Failed to serialise TraversalResponse schema");
 
