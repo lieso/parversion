@@ -167,4 +167,16 @@ impl Json {
 
         hash
     }
+
+    pub fn get_attribute_value(&self, attribute: &str) -> Option<String> {
+        self.children
+            .iter()
+            .find(|c| c.network_name.is_none() && c.key.as_deref() == Some(attribute))
+            .and_then(|c| c.value.as_ref())
+            .map(|v| match v {
+                Value::String(s) => s.clone(),
+                Value::Null => "null".to_string(),
+                other => other.to_string(),
+            })
+    }
 }

@@ -60,27 +60,62 @@ possible, choose PARENT_CHILD.
 
 **HOW THE TREE IS BUILT:**
 The XSLT you write is evaluated over a tree of nodes built from the document,
-not over the raw JSON text. Build the tree in your head using these rules:
+not over the raw JSON text. Every key produces nodes as follows:
 
-* An object that holds fields (its scalar keys) is a *data node*. It has no
-  name.
-* Every key whose value is an object, or an array that contains objects,
-  produces two levels in the tree: first a *named node* whose name is that key
-  and which holds no fields, and directly beneath it one data node for each
-  object (one for an object value, one per object item for an array value).
-  A data node therefore never has a data node as its direct child: there is
-  always a named node in between.
-* Items of the same array are sibling data nodes under one shared named node.
-* A data node's fields are only its scalar keys. A field may be tested as an
-  attribute of its data node (e.g., `@id`). Keys whose values are objects or
-  arrays of objects are not fields. They are the named nodes beneath it.
-* Exception: an object whose only key holds an object or an array of objects
-  has no fields of its own, so it is treated as the named node itself, with no
-  separate data node above it.
+* A key whose value is a scalar (string, number, boolean, null) is a *leaf*
+  node named after the key. It holds one field and has no children.
+* A key whose value is an object is a *record*: a named node whose name is the
+  key. Its children are the nodes for the keys inside the object.
+* A key whose value is an array of objects produces an unnamed *container*
+  node. Its children are one record per item, each named after the key. Items
+  of the same array are sibling records under one shared container.
+* A record exposes its own scalar keys as attributes (e.g., `@id`). Keys whose
+  values are objects or arrays of objects are not attributes; they are child
+  records.
+* A key whose value is an array of scalars is a single leaf named after the
+  key.
+* The document root is an object. If it has several keys, the root node is
+  unnamed and its children are the nodes for those keys. If it has exactly one
+  key, the root node is simply the node produced for that key by the rules
+  above.
 * The marker key `__target__` is not a field and does not appear in the tree.
 
-The anchor of an instance is therefore a data node. Starting from it, the
-stylesheet must locate the anchors (data nodes) of other instances.
+An instance's anchor is a record, or the document root itself when the root
+object is an instance (for example an original post whose replies are also
+instances).
+
+**UNNAMED NODES AND HOW TO TELL ANCHORS APART:**
+Containers and an unnamed document root have no name, so they cannot be
+selected or excluded by name. The engine supports no functions in
+expressions: do not use `name()`, `local-name()`, `count()`, `string()`,
+`text()` or any other function. The only function allowed is `not(...)`
+inside a predicate.
+
+Distinguish nodes by structure instead, using existence predicates:
+
+* `*[key]` selects nodes that have a child named `key`.
+* `*[not(key)]` selects nodes that do not.
+
+Choose a key that every instance has as a direct child and that no other
+object in the samples has (for example a field of the entity that nested
+objects such as an author or details object do not share). Call it KEY. A node
+is an instance anchor exactly when it has a child named KEY. Containers, leaves
+and nested objects such as an author do not.
+
+With such a key:
+
+* The parent of an instance is its nearest ancestor that is an anchor:
+  `ancestor::*[KEY][1]`. This works whether the parent has the same name as
+  the child or a different one, and whether the parent is a named record or the
+  unnamed document root. It locates nothing for a top-level instance with no
+  parent.
+* The children of an instance are its anchors one step down, whether they are
+  object-valued (no container) or array items (through a container):
+  `*[KEY] | *[not(KEY)]/*[KEY]`. The first branch selects object-valued
+  children directly. The second branch looks through nodes that are not
+  anchors (containers, other objects) to the anchors beneath them. It never
+  reaches grandchildren, because child anchors are excluded from the second
+  branch's intermediate step.
 
 Example. For the document:
 
@@ -88,17 +123,18 @@ Example. For the document:
 
 the tree is:
 
-    root
-    └─ nodes               (named node)
-       └─ data node        (id: 1)
-          └─ children      (named node)
-             ├─ data node  (id: 2)
-             └─ data node  (id: 3)
+    (unnamed container)           <- root: single key holding an array
+    └─ nodes                      (record, id 1)
+       ├─ id                      (leaf)
+       └─ (unnamed container)
+          ├─ children             (record, id 2)
+          │  └─ id                (leaf)
+          └─ children             (record, id 3)
+             └─ id                (leaf)
 
-The children of the instance with id 1 are `children/*`. The parent of the
-instance with id 2 is `ancestor::children[1]/parent::*`. A top-level instance
-has no ancestor named `children`, so that expression locates nothing for it,
-as required.
+Here KEY is `id`. The parent of an instance is `ancestor::*[id][1]`. The
+children of an instance are `*[id] | *[not(id)]/*[id]`. The same expressions
+work if `children` were an object instead of an array.
 
 **XSLT:**
 
@@ -111,7 +147,8 @@ as required.
 
 Each stylesheet starts from the anchor of an instance and must locate only the
 anchors of other instances — never the starting node itself, other marked
-objects within an instance, named nodes, or arbitrary containers.
+objects within an instance (for example its author), leaves, unnamed
+containers, or any other node.
 
 Each stylesheet must handle every structural arrangement shown in the samples
 (for example, children nested under one key in some places and under another
@@ -124,29 +161,34 @@ Requirements:
   never further descendants.
 * It is fine for a stylesheet to locate nothing from some instances (a
   top-level instance has no parent; a leaf has no children). Make sure it
-  locates nothing rather than the wrong node. For example, a top-level
-  instance's `parent::*/parent::*` would wrongly select the document root.
+  locates nothing rather than the wrong node. For example, `parent::*` from a
+  top-level instance selects an unnamed container, not a parent instance.
 * Rely on structure and on key names that identify an instance's role, not on
   brittle positional indexes or on the values of fields, except where the
   hierarchy is expressed by a reference field (see below).
+* Every expression must be valid XPath 1.0 with balanced brackets, and use
+  only the constructs listed here.
 
 The XSLT engine supports only a narrow subset. Stay within it:
 
 * The stylesheet is an `xsl:stylesheet` in the
   `http://www.w3.org/1999/XSL/Transform` namespace with `version="1.0"`,
   containing exactly **one** `xsl:template` with a `match` attribute.
-* Use `match="*"` unless you need to restrict the starting node by a field
-  (e.g., `match="*[@parent_id]"`).
+* Use `match="*"` unless you need to restrict the starting node by its name or
+  by a field (e.g., `match="children"`, `match="*[@parent_id]"`).
 * The template body may contain only `xsl:variable` (with `name` and `select`)
   and `xsl:copy-of` (with `select`). The nodes selected by `xsl:copy-of` are
   the result. Do not use literal result elements, `xsl:for-each`,
   `xsl:apply-templates`, `xsl:if`, `xsl:choose`, `xsl:value-of`, or any other
   instruction.
-* `select` expressions are XPath 1.0. A step on the `parent::` axis ignores
-  any name: `parent::foo` behaves like `parent::*`. To require a particular
-  ancestor name, use `ancestor::name[1]`.
-* Use `/` for single steps (e.g., `children/*`). Avoid `//` unless the nesting
-  depth is genuinely unknown.
+* `select` expressions are XPath 1.0 limited to: child steps and `*`; the
+  `parent::` and `ancestor::` axes; unions with `|`; predicates that are a
+  position number such as `[1]`, an existence test on a child such as `[key]`,
+  `not(...)` around one of these, or an attribute test such as `[@id]`. A step
+  on the `parent::` axis ignores any name: `parent::foo` behaves like
+  `parent::*`. To require a particular ancestor name, use `ancestor::name[1]`.
+* Use `/` for single steps. Avoid `//` unless the nesting depth is genuinely
+  unknown.
 * Where the hierarchy is expressed by a reference field instead of nesting,
   bind the reference with `xsl:variable` and compare it in a predicate against
   the matching field of other instances, anchored at a stable common ancestor.
@@ -156,7 +198,15 @@ Example stylesheet for the example above (child to parent):
 
     <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
       <xsl:template match="*">
-        <xsl:copy-of select="ancestor::children[1]/parent::*"/>
+        <xsl:copy-of select="ancestor::*[id][1]"/>
+      </xsl:template>
+    </xsl:stylesheet>
+
+Example stylesheet for the example above (parent to child):
+
+    <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:template match="*">
+        <xsl:copy-of select="*[id] | *[not(id)]/*[id]"/>
       </xsl:template>
     </xsl:stylesheet>
 

@@ -72,7 +72,7 @@ impl DocumentNode {
     pub fn get_attribute_value(&self, attribute: &str) -> Option<String> {
         match &self.data {
             DocumentNodeData::Xml(node) => Xml::get_attribute_value(node, attribute),
-            DocumentNodeData::Json(map) => None,
+            DocumentNodeData::Json(json) => json.get_attribute_value(attribute),
         }
     }
 
