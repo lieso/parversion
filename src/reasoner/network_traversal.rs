@@ -13,10 +13,12 @@ use crate::xpath::{Diagnostics as XPathDiagnostics, XPath, Variables};
 
 #[derive(Deserialize, JsonSchema, Debug)]
 pub struct NetworkTraversalSelfResponse {
-    // XSLT that, starting from a child instance's anchor element, locates its parent's anchor element, if PARENT_CHILD
-    pub child_to_parent_xslt: Option<String>,
-    // XSLT that, starting from a parent instance's anchor element, locates its direct children's anchor elements, if PARENT_CHILD
-    pub parent_to_child_xslt: Option<String>,
+		// XSLT that, starting from a child instance's anchor element, locates its parent's anchor element, if PARENT_CHILD
+		pub child_to_parent_xslt: String,
+		// XSLT that, starting from a parent instance's anchor element, locates its direct children's anchor elements, if PARENT_CHILD
+		pub parent_to_child_xslt: String,
+		// XSLT that locates anchor element
+		pub anchor_xpath: String,
 }
 
 pub async fn network_traversal<R: Reasoner>(
@@ -133,6 +135,37 @@ async fn determine_traversal_reflexive<R: Reasoner>(
     let schema = serde_json::to_value(schemars::schema_for!(NetworkTraversalSelfResponse))
         .expect("Failed to serialise NetworkTraversalSelfResponse schema");
     
+    log::debug!("");
+    log::debug!("╔═══════════════════════════════════════════════════════════════╗");
+    log::debug!("║                                                               ║");
+    log::debug!("║                   NODE RELATIONSHIP (OTHER)                   ║");
+    log::debug!("║                                                               ║");
+    log::debug!("╚═══════════════════════════════════════════════════════════════╝");
+    log::debug!("");
+    log::debug!("  Capability : {:?}", capability);
+    log::debug!("");
+    log::debug!("┌─── SYSTEM PROMPT ─────────────────────────────────────────────┐");
+    log::debug!("{}", system_prompt);
+    log::debug!("└───────────────────────────────────────────────────────────────┘");
+    log::debug!("");
+    log::debug!("┌─── USER PROMPT ───────────────────────────────────────────────┐");
+    log::debug!("{}", user_prompt);
+    log::debug!("└───────────────────────────────────────────────────────────────┘");
+    log::debug!("");
+    log::debug!("┌─── SCHEMA ────────────────────────────────────────────────────┐");
+    log::debug!(
+        "{}",
+        serde_json::to_string_pretty(&schema).unwrap_or_default()
+    );
+    log::debug!("└───────────────────────────────────────────────────────────────┘");
+    log::debug!("");
+
+    let (result, metadata) = reasoner
+        .execute::<NetworkTraversalSelfResponse>(&capability, &system_prompt, &user_prompt, schema)
+        .await?;
+
+		log::debug!("result: {:?}", result);
+
     unimplemented!()
 }
 
