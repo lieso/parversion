@@ -4,11 +4,20 @@ use std::sync::{Arc, RwLock};
 
 use super::sampling::sample_random;
 use crate::basis_network::BasisNetwork;
-use crate::graph_node::Graph;
+use crate::normal_context::NormalContext;
+use crate::graph_node::{Graph, GraphNode};
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
 use crate::traversal::{Traversal, TraversalKind, TraversalMetadata};
 use crate::xpath::{Diagnostics as XPathDiagnostics, XPath, Variables};
+
+#[derive(Deserialize, JsonSchema, Debug)]
+pub struct NetworkTraversalSelfResponse {
+    // XSLT that, starting from a child instance's anchor element, locates its parent's anchor element, if PARENT_CHILD
+    pub child_to_parent_xslt: Option<String>,
+    // XSLT that, starting from a parent instance's anchor element, locates its direct children's anchor elements, if PARENT_CHILD
+    pub parent_to_child_xslt: Option<String>,
+}
 
 pub async fn network_traversal<R: Reasoner>(
     reasoner: &R,
@@ -18,5 +27,168 @@ pub async fn network_traversal<R: Reasoner>(
 ) -> Result<(Traversal, ReasonerMetadata), Errors> {
     log::trace!("In traversal");
 
+    let feedback_loop_size = {
+        let lock = read_lock!(normalization_context);
+        lock.feedback_loop_size
+    };
+
+    let mut reasoner_metadata = ReasonerMetadata {
+        tokens: 0,
+        prompts: Vec::new(),
+        cost: 0.0,
+    };
+    let mut previous_feedback: Option<String> = None;
+    let mut previous_traversal: Option<Traversal> = None;
+
+    for _ in 0..feedback_loop_size {
+        let (next_traversal, next_reasoner_metadata) = determine_traversal(
+            reasoner,
+            Arc::clone(&normalization_context),
+            Arc::clone(&left),
+            Arc::clone(&right),
+            Capability::XPath,
+            previous_feedback,
+        )
+        .await?;
+
+        reasoner_metadata = ReasonerMetadata {
+            tokens: reasoner_metadata.tokens + next_reasoner_metadata.tokens,
+            prompts: [reasoner_metadata.prompts, next_reasoner_metadata.prompts].concat(),
+            cost: reasoner_metadata.cost + next_reasoner_metadata.cost,
+        };
+
+        if let Some(previous_traversal) = previous_traversal {
+            if next_traversal == previous_traversal {
+                return Ok((next_traversal, reasoner_metadata));
+            }
+        }
+
+        let next_feedback = generate_feedback(
+            Arc::clone(&normalization_context),
+            Arc::clone(&left),
+            Arc::clone(&right),
+            &next_traversal,
+        )?;
+
+        previous_traversal = Some(next_traversal);
+        previous_feedback = Some(next_feedback);
+    }
+
+    //Err(ReasonerErrors::Unreasonable("Could not reason a traversal".to_string()).into())
+    Ok((previous_traversal.unwrap(), reasoner_metadata))
+}
+
+fn generate_feedback(
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    left: Arc<BasisNetwork>,
+    right: Arc<BasisNetwork>,
+    traversal: &Traversal,
+) -> Result<String, Errors> {
+    log::trace!("In generate_feedback");
+    Ok(String::new())
+}
+
+async fn determine_traversal<R: Reasoner>(
+    reasoner: &R,
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    left: Arc<BasisNetwork>,
+    right: Arc<BasisNetwork>,
+    capability: Capability,
+    feedback: Option<String>,
+) -> Result<(Traversal, ReasonerMetadata), Errors> {
+    if left.id == right.id {
+        determine_traversal_reflexive(
+            reasoner,
+            Arc::clone(&normalization_context),
+            Arc::clone(&left),
+            capability,
+            feedback,
+        ).await
+    } else {
+        unimplemented!()
+    }
+}
+
+async fn determine_traversal_reflexive<R: Reasoner>(
+    reasoner: &R,
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    network: Arc<BasisNetwork>,
+    capability: Capability,
+    feedback: Option<String>,
+) -> Result<(Traversal, ReasonerMetadata), Errors> {
+    let meta_context = {
+        let lock = read_lock!(normalization_context);
+        lock.meta_context.clone().unwrap()
+    };
+    let document_lineage = read_lock!(meta_context.graph_root).lineage.clone();
+
+    let system_prompt = get_system_prompt(
+        reasoner,
+        document_lineage,
+        PromptName::NetworkTraversalSelf,
+    )
+    .await?;
+    let user_prompt =
+        get_user_prompt_reflexive(Arc::clone(&normalization_context), network.clone())?;
+    let schema = serde_json::to_value(schemars::schema_for!(NetworkTraversalSelfResponse))
+        .expect("Failed to serialise NetworkTraversalSelfResponse schema");
+    
     unimplemented!()
+}
+
+fn get_user_prompt_reflexive(
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    network: Arc<BasisNetwork>,
+) -> Result<String, Errors> {
+    let parent = Arc::new(RwLock::new(GraphNode::detached()));
+
+    let normal_meta_context =
+        network.apply(Arc::clone(&normalization_context), Arc::clone(&parent))?;
+
+    let normal_contexts: Vec<Arc<NormalContext>> = {
+        let root = read_lock!(normal_meta_context.graph_root);
+        let sample = sample_random(
+            root.children.clone(),
+            read_lock!(normalization_context).context_sample_size,
+        );
+
+        sample
+            .iter()
+            .map(|child| {
+                let id = read_lock!(child).id.clone();
+                normal_meta_context.contexts_lookup.get(&id).cloned().ok_or(
+                    Errors::DeficientNormalizationContextError(format!(
+                        "No normal context found for graph node {}",
+                        id.to_string()
+                    )),
+                )
+            })
+            .collect::<Result<Vec<_>, Errors>>()?
+    };
+
+    let context_string =
+        normal_contexts
+            .iter()
+            .try_fold(String::new(), |acc, normal_context| {
+                let context_string = Context::generate_context_string_network_relationship(
+                    Arc::clone(&normalization_context),
+                    normal_context.contexts.clone(),
+                )?;
+
+                Ok::<String, Errors>(if acc.is_empty() {
+                    context_string
+                } else {
+                    format!("{}\n\n---SNIPPET SEPARATOR---\n\n{}", acc, context_string)
+                })
+            })?;
+
+    let result = format!(
+        r##"
+[ENTITIES]
+{}
+    "##,
+        context_string
+    );
+
+    Ok(result)
 }

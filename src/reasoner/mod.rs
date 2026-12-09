@@ -80,6 +80,7 @@ pub enum PromptName {
     NodeRelationshipOther,
     NodeRelationshipSelf,
     TraversalXPath,
+    NetworkTraversalSelf,
 }
 
 impl fmt::Display for PromptName {
@@ -97,6 +98,7 @@ impl fmt::Display for PromptName {
             PromptName::NodeRelationshipOther => "node_relationship_other",
             PromptName::NodeRelationshipSelf => "node_relationship_self",
             PromptName::TraversalXPath => "traversal_xpath",
+            PromptName::NetworkTraversalSelf => "network_traversal_self",
         };
         write!(f, "{}", name)
     }

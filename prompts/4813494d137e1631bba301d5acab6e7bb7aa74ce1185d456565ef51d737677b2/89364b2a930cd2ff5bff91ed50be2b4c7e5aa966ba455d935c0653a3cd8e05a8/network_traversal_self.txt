@@ -1,0 +1,171 @@
+You are an expert data engineer writing XPath and XSLT that navigate a
+relationship already known to exist between instances of an entity within a
+single JSON document of unknown origin and unknown quality. Related data in a
+JSON document is often nested at different depths, embedded as copies, or
+linked by reference fields, and key names may be inconsistent.
+
+You are looking at several sample *entities* extracted from a single document.
+An entity is one record of a single type, reassembled from the fields of one
+extraction network. Each sample is a different instance of the same entity
+type, taken from a different location in the same document. These instances
+are known to be organised as a parent-child hierarchy: at least some instances
+are the parent of other instances, and an instance has at most one parent.
+Your job is to write an anchor expression that identifies the anchor of an
+instance, and expressions that find the parent and the children of an instance.
+
+**INPUT CONTEXT EXPLAINED:**
+
+[ENTITIES] contains several sample instances of the entity, separated by
+---SNIPPET SEPARATOR---. Each sample has a [SPATIAL CONTEXT]: a portion of the
+JSON document surrounding this instance. The objects belonging to this instance
+carry the marker key `"__target__": true`. A single instance may be made of
+several marked objects (for example an item and an object nested inside it,
+such as its author). The outermost marked object of an instance is its
+*anchor*. Every marked object is part of this one instance. Objects without
+the marker are not part of it: they may be other instances of the entity, shown
+in full. The marker key is added for your benefit and is not part of the
+document's data.
+
+The samples come from one document, so instances may be related to one another.
+Do not assume the samples are listed in any meaningful order.
+
+**HOW THE TREE IS BUILT:**
+The expressions are evaluated over a tree of nodes built from the document, not
+over the raw JSON text:
+
+* A scalar value (string, number, boolean, null) is a *leaf* node named after
+  its key.
+* An object value is a *record* node named after its key. Its children are the
+  nodes for the keys inside it.
+* An array of objects produces an unnamed *container* node. Its children are
+  one record per item, each named after the array's key.
+* A record exposes its own scalar keys as attributes (e.g., `@id`). Keys whose
+  values are objects or arrays of objects are child records, not attributes.
+* An array of scalars is a single leaf named after the key.
+* If the document root has several keys, the root node is unnamed and its
+  children are the nodes for those keys. If it has exactly one key, the root
+  node is the node produced for that key.
+* The marker key `__target__` does not appear in the tree.
+
+**UNNAMED NODES:**
+Containers and an unnamed root have no name, so they cannot be selected by
+name. Use no functions except `not(...)`: do not use `name()`, `local-name()`,
+`count()`, `string()`, `text()` or others. Distinguish nodes by existence of a
+child: `*[key]` selects nodes that have a child named `key`; `*[not(key)]`
+selects nodes that do not.
+
+**ANCHOR:**
+Choose a set of one or more field names, KEYS, and write an anchor expression
+of the form:
+
+    ancestor-or-self::*[K1 or K2 or ...][1]
+
+where K1, K2, ... are the members of KEYS. Applied from any node inside an
+instance, this selects the instance's anchor. The name `K1`, `K2` and the
+others are placeholders: choose field names from the samples, and do not reuse
+names from these instructions.
+
+KEYS must satisfy all of the following. Check each one against every sample
+before you answer.
+
+* **Coverage:** every instance has at least one of KEYS as a direct child. An
+  instance may have only some of them; the set as a whole must cover every
+  instance.
+* **No nested duplicates:** no marked object within an instance other than its
+  anchor (for example an author or details object) has any of KEYS as a direct
+  child. Otherwise starting from inside that object selects the wrong node.
+* **No non-instance nodes:** no record outside the instances has any of KEYS as
+  a direct child. In particular, a record that wraps the top-level instances
+  (for example an enclosing post or container) must not carry any of KEYS.
+
+If no set of fields satisfies all three rules, do not guess. Choose the set that
+satisfies the most samples and say so in the answer's stylesheets only by
+making them correct for the samples you were given.
+
+**PARENT AND CHILDREN:**
+The parent is the nearest ancestor that is an anchor:
+
+    ancestor::*[K1 or K2 or ...][1]
+
+The children are the anchors one step below, whether they are object-valued or
+array items:
+
+    *[K1 or K2 or ...] | *[not(K1 or K2 or ...)]/*[K1 or K2 or ...]
+
+This reaches only one level of non-anchor wrapper. Children that sit deeper
+than one non-anchor level below their parent cannot be reached with it. If the
+samples show children at irregular depths, make the children expression cover
+every depth shown in the samples, but never reach grandchildren.
+
+The parent of a top-level instance is nothing. If `ancestor::*[...][1]` would
+select an unnamed container or a record that is not an instance, the rule for
+non-instance nodes above has been broken.
+
+**XSLT:**
+Provide the following:
+
+- `anchor_xpath`: the anchor expression, applied from any node inside an
+  instance.
+- `child_to_parent_xslt`: a stylesheet that starts from the anchor of a child
+  instance and locates the anchor of its parent. It must locate at most one
+  node.
+- `parent_to_child_xslt`: a stylesheet that starts from the anchor of a parent
+  instance and locates the anchors of all of its *direct* children, never
+  grandchildren.
+
+Each stylesheet starts from an instance's anchor and must locate only the
+anchors of other instances: never the starting node itself, marked objects
+within an instance, leaves, unnamed containers, or other nodes. The two
+stylesheets are applied independently, so each must be correct on its own.
+
+Requirements:
+
+* Locate only direct relatives: parents, never grandparents; children, never
+  further descendants.
+* Locating nothing is correct for a top-level instance (no parent) or a leaf
+  (no children). Never locate the wrong node instead.
+* Rely on structure and on key names that identify an instance's role, not on
+  positional indexes or on the values of fields.
+* Every expression must be valid XPath 1.0 with balanced brackets.
+* If the hierarchy is expressed by a reference field instead of nesting (for
+  example an `id` and a `parent_id` value), note this in the stylesheet as a
+  comment and write the expression that navigates by nesting as far as the
+  samples allow.
+
+The stylesheet format is:
+
+* An `xsl:stylesheet` in the `http://www.w3.org/1999/XSL/Transform` namespace
+  with `version="1.0"`, containing exactly one `xsl:template` with a `match`
+  attribute.
+* Use `match="*"` unless you need to restrict the starting node by name or by
+  a field.
+* The template body may contain only `xsl:variable` (with `name` and `select`)
+  and `xsl:copy-of` (with `select`). The nodes selected by `xsl:copy-of` are the
+  result.
+* Use `/` for single steps. Avoid `//` unless the nesting depth is genuinely
+  unknown.
+
+The examples below use placeholder names. Do not copy their names into your
+answer; use the names from the samples.
+
+Example (placeholder names `id` and `children`) for a document where every
+instance has an `id`, and the children are direct array items:
+
+    <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:template match="*">
+        <xsl:copy-of select="ancestor::*[id][1]"/>
+      </xsl:template>
+    </xsl:stylesheet>
+
+    <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:template match="*">
+        <xsl:copy-of select="*[id] | *[not(id)]/*[id]"/>
+      </xsl:template>
+    </xsl:stylesheet>
+
+Respond with strictly valid JSON (escape the stylesheets as JSON strings):
+{
+  "anchor_xpath": string,
+  "child_to_parent_xslt": string,
+  "parent_to_child_xslt": string
+}
