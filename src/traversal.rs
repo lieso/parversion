@@ -15,14 +15,11 @@ pub enum TraversalKind {
         xpath_rtl: String,
     },
     Xslt {
-        xslt_ltr: String,
-        xslt_rtl: String,
+        anchor_xpath: String,
+        xslt_ctp: String,
+        xslt_ptc: String,
     },
 }
-
-// TODO: eliminate ambiguity
-// xslt_ltr implies parent-to-child
-// xslt_rtl implies child-to-parent
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq, Hash)]
 pub struct Traversal {

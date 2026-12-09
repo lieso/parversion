@@ -128,20 +128,22 @@ async fn network_relationship_reflexive<R: Reasoner>(
             right_basis_lineage: network.lineage.clone(),
             relationship_type: match result.relationship_type {
                 NetworkRelationshipTypeResponse::NoRelationship => unreachable!(),
-                NetworkRelationshipTypeResponse::ParentChild => NetworkRelationshipType::ParentChild { traversal },
-            }
+                NetworkRelationshipTypeResponse::ParentChild => {
+                    NetworkRelationshipType::ParentChild { traversal }
+                }
+            },
         };
 
-         Ok((network_relationship, reasoner_metadata))
+        Ok((network_relationship, reasoner_metadata))
     } else {
-         let network_relationship = NetworkRelationship {
-             id: ID::new(),
-             left_basis_lineage: network.lineage.clone(),
-             right_basis_lineage: network.lineage.clone(),
-             relationship_type: NetworkRelationshipType::NoRelationship,
-         };
+        let network_relationship = NetworkRelationship {
+            id: ID::new(),
+            left_basis_lineage: network.lineage.clone(),
+            right_basis_lineage: network.lineage.clone(),
+            relationship_type: NetworkRelationshipType::NoRelationship,
+        };
 
-         Ok((network_relationship, reasoner_metadata))
+        Ok((network_relationship, reasoner_metadata))
     }
 }
 

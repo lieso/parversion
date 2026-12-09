@@ -26,13 +26,13 @@ mod classify;
 mod document;
 mod errors;
 mod network_relationship;
+mod network_traversal;
 mod node_relationship;
 mod sampling;
 mod transformation;
 mod translation;
 mod translation_node;
 mod traversal;
-mod network_traversal;
 
 #[cfg(feature = "openrouter-reasoner")]
 pub use backend::openrouter;

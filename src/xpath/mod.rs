@@ -561,7 +561,12 @@ impl XPath {
 
         let mut out = Vec::new();
         for s in starts {
-            out.extend(path.traverse(Arc::clone(&normalization_context), s, variables, diagnostics)?);
+            out.extend(path.traverse(
+                Arc::clone(&normalization_context),
+                s,
+                variables,
+                diagnostics,
+            )?);
         }
         Ok(out)
     }

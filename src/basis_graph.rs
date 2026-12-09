@@ -155,7 +155,7 @@ impl BasisGraph {
                 TraversalKind::XPath { .. } => {
                     unimplemented!()
                 }
-                TraversalKind::Xslt { xslt_rtl, .. } => xslt_rtl.clone(),
+                TraversalKind::Xslt { xslt_ctp, .. } => xslt_ctp.clone(),
             }
         };
 

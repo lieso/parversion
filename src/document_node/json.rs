@@ -39,7 +39,7 @@ impl Json {
                         network_name: Some(key.clone()),
                         key: None,
                         value: None,
-                        children
+                        children,
                     }
                 }
                 Value::Array(arr) => {
@@ -84,7 +84,7 @@ impl Json {
                     key: Some(key.clone()),
                     value: Some(scalar.clone()),
                     children: Vec::new(),
-                }
+                },
             }
         } else {
             let children = map
@@ -113,13 +113,26 @@ impl Json {
     pub fn to_string(&self) -> String {
         if let Some(network_name) = self.network_name.clone() {
             if let Some(key) = &self.key {
-                format!("{{ {}: {{ {}: {} }} }}", network_name, key, self.value.clone().unwrap_or(Value::String("null".to_string())))
+                format!(
+                    "{{ {}: {{ {}: {} }} }}",
+                    network_name,
+                    key,
+                    self.value
+                        .clone()
+                        .unwrap_or(Value::String("null".to_string()))
+                )
             } else {
                 format!("{{ {}: {{}} }}", network_name)
             }
         } else {
             if let Some(key) = &self.key {
-                format!("{{ {}: {} }}", key, self.value.clone().unwrap_or(Value::String("null".to_string())))
+                format!(
+                    "{{ {}: {} }}",
+                    key,
+                    self.value
+                        .clone()
+                        .unwrap_or(Value::String("null".to_string()))
+                )
             } else {
                 String::from("null")
             }

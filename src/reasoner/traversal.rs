@@ -8,7 +8,7 @@ use crate::graph_node::Graph;
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
 use crate::traversal::{Traversal, TraversalKind, TraversalMetadata};
-use crate::xpath::{Diagnostics as XPathDiagnostics, XPath, Variables};
+use crate::xpath::{Diagnostics as XPathDiagnostics, Variables, XPath};
 
 #[derive(Deserialize, Serialize, JsonSchema, Debug)]
 pub struct TraversalResponse {
@@ -57,7 +57,7 @@ pub async fn traversal<R: Reasoner>(
         };
 
         if let Some(previous_traversal) = previous_traversal {
-            if next_traversal == previous_traversal {
+            if next_traversal.kind == previous_traversal.kind {
                 return Ok((next_traversal, reasoner_metadata));
             }
         }

@@ -11,7 +11,7 @@ use crate::group_analysis::resolve_context_groups;
 use crate::normalization_context::NormalizationContext;
 use crate::prelude::*;
 use crate::traversal::TraversalKind;
-use crate::xpath::{XPath, Variables};
+use crate::xpath::{Variables, XPath};
 
 const CYAN: &str = "\x1b[36m";
 const MAGENTA: &str = "\x1b[35m";

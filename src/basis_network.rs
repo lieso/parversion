@@ -10,7 +10,7 @@ use crate::normal_context::NormalContext;
 use crate::normal_meta_context::NormalMetaContext;
 use crate::prelude::*;
 use crate::traversal::{Traversal, TraversalKind};
-use crate::xpath::{XPath, Variables};
+use crate::xpath::{Variables, XPath};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct BasisNetworkMetadata {

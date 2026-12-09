@@ -89,10 +89,12 @@ impl DocumentNode {
                 .into_iter()
                 .map(|xml_node| DocumentNode::new(DocumentNodeData::Xml(xml_node)))
                 .collect(),
-            DocumentNodeData::Json(json) => json.children.clone()
+            DocumentNodeData::Json(json) => json
+                .children
+                .clone()
                 .into_iter()
                 .map(|json| DocumentNode::new(DocumentNodeData::Json(json)))
-                .collect()
+                .collect(),
         }
     }
 
