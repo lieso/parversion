@@ -32,6 +32,7 @@ mod transformation;
 mod translation;
 mod translation_node;
 mod traversal;
+mod network_traversal;
 
 #[cfg(feature = "openrouter-reasoner")]
 pub use backend::openrouter;
@@ -307,6 +308,15 @@ pub trait Reasoner: Send + Sync + Sized + 'static {
         right: Arc<BasisNode>,
     ) -> Result<(Traversal, ReasonerMetadata), Errors> {
         traversal::traversal(self, normalization_context, left, right).await
+    }
+
+    async fn network_traversal(
+        &self,
+        normalization_context: Arc<RwLock<NormalizationContext>>,
+        left: Arc<BasisNetwork>,
+        right: Arc<BasisNetwork>,
+    ) -> Result<(Traversal, ReasonerMetadata), Errors> {
+        network_traversal::network_traversal(self, normalization_context, left, right).await
     }
 }
 

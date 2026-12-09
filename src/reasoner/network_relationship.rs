@@ -21,10 +21,6 @@ pub enum NetworkRelationshipTypeResponse {
 pub struct NetworkRelationshipSelfResponse {
     // Whether instances of this entity form a parent-child hierarchy ("PARENT_CHILD") or are independent of one another ("NO_RELATIONSHIP")
     pub relationship_type: NetworkRelationshipTypeResponse,
-    // XSLT that, starting from a child instance's anchor element, locates its parent's anchor element, if PARENT_CHILD
-    pub child_to_parent_xslt: Option<String>,
-    // XSLT that, starting from a parent instance's anchor element, locates its direct children's anchor elements, if PARENT_CHILD
-    pub parent_to_child_xslt: Option<String>,
 }
 
 pub async fn network_relationship<R: Reasoner>(
@@ -108,34 +104,45 @@ async fn network_relationship_reflexive<R: Reasoner>(
         cost: metadata.cost.unwrap_or(0.0),
     };
 
-    let relationship = match result.relationship_type {
-        NetworkRelationshipTypeResponse::NoRelationship => NetworkRelationship {
+    if !matches!(
+        result.relationship_type,
+        NetworkRelationshipTypeResponse::NoRelationship
+    ) {
+        let (traversal, traversal_metadata) = reasoner
+            .network_traversal(
+                Arc::clone(&normalization_context),
+                Arc::clone(&network),
+                Arc::clone(&network),
+            )
+            .await?;
+
+        let reasoner_metadata = ReasonerMetadata {
+            tokens: reasoner_metadata.tokens + traversal_metadata.tokens,
+            prompts: [reasoner_metadata.prompts, traversal_metadata.prompts].concat(),
+            cost: reasoner_metadata.cost + traversal_metadata.cost,
+        };
+
+        let network_relationship = NetworkRelationship {
             id: ID::new(),
             left_basis_lineage: network.lineage.clone(),
             right_basis_lineage: network.lineage.clone(),
-            relationship_type: NetworkRelationshipType::NoRelationship,
-        },
-        NetworkRelationshipTypeResponse::ParentChild => {
-            let child_to_parent = result.child_to_parent_xslt.ok_or(Errors::UnexpectedError(
-                "ParentChild requires child_to_parent_xslt".to_string(),
-            ))?;
-            let parent_to_child = result.parent_to_child_xslt.ok_or(Errors::UnexpectedError(
-                "ParentChild requires parent_to_child_xslt".to_string(),
-            ))?;
-
-            NetworkRelationship {
-                id: ID::new(),
-                left_basis_lineage: network.lineage.clone(),
-                right_basis_lineage: network.lineage.clone(),
-                relationship_type: NetworkRelationshipType::ParentChild {
-                    xslt_child_to_parent: child_to_parent,
-                    xslt_parent_to_child: parent_to_child,
-                },
+            relationship_type: match result.relationship_type {
+                NetworkRelationshipTypeResponse::NoRelationship => unreachable!(),
+                NetworkRelationshipTypeResponse::ParentChild => NetworkRelationshipType::ParentChild { traversal },
             }
-        }
-    };
+        };
 
-    Ok((relationship, reasoner_metadata))
+         Ok((network_relationship, reasoner_metadata))
+    } else {
+         let network_relationship = NetworkRelationship {
+             id: ID::new(),
+             left_basis_lineage: network.lineage.clone(),
+             right_basis_lineage: network.lineage.clone(),
+             relationship_type: NetworkRelationshipType::NoRelationship,
+         };
+
+         Ok((network_relationship, reasoner_metadata))
+    }
 }
 
 async fn network_relationship_comparative<R: Reasoner>(

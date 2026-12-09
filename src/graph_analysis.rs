@@ -103,10 +103,7 @@ async fn resolve_basis_graph<P: Provider, R: Reasoner>(
 
     for relationship in relationships {
         match &relationship.relationship_type {
-            NetworkRelationshipType::ParentChild {
-                xslt_parent_to_child,
-                xslt_child_to_parent,
-            } => {
+            NetworkRelationshipType::ParentChild { traversal } => {
                 let parent = graph_roots
                     .iter()
                     .find(|graph_node| {
@@ -118,24 +115,11 @@ async fn resolve_basis_graph<P: Provider, R: Reasoner>(
                     ))?
                     .clone();
 
-                let traversal = Traversal {
-                    id: ID::new(),
-                    left_basis_lineage: None,
-                    right_basis_lineage: None,
-                    kind: TraversalKind::Xslt {
-                        xslt_ltr: xslt_parent_to_child.clone(),
-                        xslt_rtl: xslt_child_to_parent.clone(),
-                    },
-                    metadata: TraversalMetadata {
-                        prompts: Vec::new(),
-                    },
-                };
-
                 let child = Arc::new(RwLock::new(BasisGraphNode {
                     id: ID::new(),
                     parent: Some(parent.clone()),
                     basis_network: read_lock!(&parent).basis_network.clone(),
-                    traversal: Some(traversal),
+                    traversal: Some(traversal.clone()),
                     children: Vec::new(),
                 }));
 

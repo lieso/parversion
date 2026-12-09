@@ -1,13 +1,11 @@
 use serde::{Deserialize, Serialize};
 
 use crate::prelude::*;
+use crate::traversal::Traversal;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub enum NetworkRelationshipType {
-    ParentChild {
-        xslt_parent_to_child: String,
-        xslt_child_to_parent: String,
-    },
+    ParentChild { traversal: Traversal },
     NoRelationship,
 }
 
