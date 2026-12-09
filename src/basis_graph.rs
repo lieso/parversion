@@ -9,6 +9,7 @@ use crate::normal_meta_context::NormalMetaContext;
 use crate::prelude::*;
 use crate::traversal::{Traversal, TraversalKind};
 use crate::xslt::Xslt;
+use crate::xpath::{Variables, XPath};
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct BasisGraphMetadata {
@@ -149,18 +150,6 @@ impl BasisGraph {
             ));
         };
 
-        // We only need to find the parent instance to completely resolve instance hierarchy
-        let xslt_rtl = {
-            match &traversal.kind {
-                TraversalKind::XPath { .. } => {
-                    unimplemented!()
-                }
-                TraversalKind::Xslt { xslt_ctp, .. } => xslt_ctp.clone(),
-            }
-        };
-
-        let xslt: Xslt = Xslt::new(&xslt_rtl)?;
-
         let instances: Vec<Graph> = read_lock!(normal_meta_context.graph_root).children.clone();
 
         for instance in &instances {
@@ -176,7 +165,7 @@ impl BasisGraph {
 
             let parent_instance = Self::get_parent(
                 Arc::clone(&normalization_context),
-                &xslt,
+                &traversal,
                 normal_context.clone(),
                 normal_meta_context,
             )?;
@@ -200,7 +189,7 @@ impl BasisGraph {
 
     fn get_parent(
         normalization_context: Arc<RwLock<NormalizationContext>>,
-        xslt: &Xslt,
+        traversal: &Traversal,
         normal_context: Arc<NormalContext>,
         normal_meta_context: &NormalMetaContext,
     ) -> Result<Option<Arc<NormalContext>>, Errors> {
@@ -213,10 +202,32 @@ impl BasisGraph {
                 ))?
         };
 
+        // We only need to find the parent instance to completely resolve instance hierarchy
+        let (anchor_xpath, xslt): (XPath, Xslt) = {
+            match &traversal.kind {
+                TraversalKind::XPath { .. } => unimplemented!(),
+                TraversalKind::Xslt { anchor_xpath, xslt_ctp, .. } => {
+                    (anchor_xpath.parse()?, Xslt::new(&xslt_ctp)?)
+                }
+            }
+        };
+
         for context in &normal_context.contexts {
-            let target_values = xslt.traverse(
+            let anchor_values = anchor_xpath.traverse(
                 Arc::clone(&normalization_context),
                 Arc::clone(&context.graph_node),
+                &Variables::new(),
+                None,
+            )?;
+
+            // TODO: what if anchor expression matches multiple values?
+            let Some(anchor_graph) = anchor_values.into_iter().next().map(|v| v.graph) else {
+                continue;
+            };
+
+            let target_values = xslt.traverse(
+                Arc::clone(&normalization_context),
+                Arc::clone(&anchor_graph),
             )?;
 
             let Some(parent_graph_node) = target_values.into_iter().next().map(|v| v.graph) else {
