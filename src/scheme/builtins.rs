@@ -3,6 +3,10 @@ use std::cmp::Ordering;
 use super::errors::Errors;
 use super::Value;
 
+pub fn list(values: Vec<Value>) -> Result<Value, Errors> {
+    Ok(Value::List(values))
+}
+
 pub fn assoc(values: Vec<Value>) -> Result<Value, Errors> {
     expect_arity(&values, 2)?;
     let items = expect_list(&values[1])?;

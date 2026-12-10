@@ -227,6 +227,7 @@ fn eval_expr(expr: &Expr, frame: &Arc<Frame>) -> Result<Value, Errors> {
                 "char-lower-case?" => char_lower_case(values)?,
                 "assoc" => assoc(values)?,
                 "eqv?" => eqv_p(values)?,
+                "list" => list(values)?,
                 _ => return Err(Errors::UnboundSymbol(name.to_string())),
             }
         }
