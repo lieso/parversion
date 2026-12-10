@@ -3,8 +3,6 @@ relationship already known to exist between instances of an entity within a
 single HTML page. Pages are very often rendered from a structured API response,
 and the markup and layout dilute that structure: hierarchies of records are
 flattened into rows, nested containers, visual cues, or other presentation.
-Related data may be nested at different depths, repeated, or linked only by
-attributes such as identifiers.
 
 You are looking at several sample *entities* extracted from a single page. An
 entity is one record of a single type (a comment, a row, a listing, a category,
@@ -12,9 +10,11 @@ etc.), reassembled from the fields of one extraction network. Each sample is a
 different instance of the same entity type, taken from a different location on
 the same page. These instances are known to be organised as a parent-child
 hierarchy: at least some instances are the parent of other instances, and an
-instance has at most one parent. Your job is to write an anchor expression that
-identifies the anchor of an instance, and expressions that find the parent and
-the children of an instance.
+instance has at most one parent. The same instance may be both a child of one
+instance and the parent of others.
+
+Your job is to write an anchor expression that selects the anchor of an
+instance, and stylesheets that find the parent and the children of an instance.
 
 **INPUT CONTEXT EXPLAINED:**
 
@@ -24,13 +24,14 @@ showing the structural neighbourhood around this instance on the actual page.
 The nodes belonging to this instance are found inside <!-- TARGET_START --> and
 <!-- TARGET_END --> delimiters. A single instance is usually made of several
 marked nodes (for example an author, a timestamp and a body of text). Markers
-may be nested. The outermost marked element of an instance is its *anchor*.
-Content outside the markers is context only: it may include other instances of
-the entity, shown with their content stripped away. The markers are added for
-your benefit and are not part of the page.
+may be nested. Content outside the markers is context only: it may include
+other instances of the entity, shown with their content stripped away. The
+markers are added for your benefit and are not part of the page.
 
 The samples come from one page, so instances may be related to one another. Do
-not assume the samples are listed in any meaningful order.
+not assume the samples are listed in any meaningful order. A page showing only
+top-level instances is not evidence against a hierarchy: the hierarchy is known
+to exist.
 
 **HOW THE TREE IS BUILT:**
 The expressions are evaluated over the element tree of the page, not over the
@@ -38,95 +39,124 @@ raw markup:
 
 * Each element is a node named after its tag.
 * An element's attributes are exposed as `@name` (for example `@id`,
-  `@class`, `@data-parent`).
+  `@class`, `@indent`, `@href`).
 * An element's child elements are its children. Text is not a node of its own
   for the purposes of these expressions.
 * Comments and the TARGET markers do not appear in the tree.
 
-**KEYS AND EXISTENCE TESTS:**
-A key is either an attribute (`@name`) or a child element name (`name`).
-Distinguish nodes by the existence of a key: `*[@name]` or `*[name]` selects
-elements that have that attribute or child; `*[not(@name)]` or `*[not(name)]`
-selects those that do not. Use no functions except `not(...)`: do not use
-`name()`, `local-name()`, `count()`, `string()`, `text()` or others.
+**HOW THE HIERARCHY IS EXPRESSED:**
+Do not assume a particular hierarchy style: infer it from the samples. Common
+styles are:
+
+* **Nesting:** child instances sit inside their parent's element, directly or
+  beneath a wrapper element.
+* **Depth cue:** instances are all siblings in one flat list, in document order,
+  and each carries a depth encoded in an attribute, a class, a style, an
+  indentation cell or an image width. An instance's parent is then the nearest
+  preceding instance whose depth is one less.
+* **Reference:** an instance carries a value (a link such as `href="#123"`, a
+  `parent` attribute, a `data-` attribute) that equals an identifier of its
+  parent.
+
+Choose the style the samples actually show, and combine styles if the samples
+show more than one. Do not conclude that no hierarchy can be located merely
+because the instances are not nested.
+
+**EXPRESSIONS:**
+Use XPath 1.0 only. Do not use XSLT 2.0 or later features such as the `>>` and
+`<<` node-order operators, sequences, `for` expressions, regular expressions or
+`xsl:function`. The evaluator supports a subset of XPath 1.0. You may rely on:
+
+* axes: `child`, `parent`, `ancestor`, `ancestor-or-self`, `self`,
+  `descendant`, `following-sibling`, `preceding-sibling`, `following`,
+  `preceding`, and attributes with `@name`;
+* predicates: existence of an attribute or child (`*[@k]`, `*[k]`), `not(...)`,
+  `and`, `or`, attribute values (`[@k='v']`), `contains(...)`, `starts-with(...)`
+  and positions (`[1]`);
+* variables defined with `xsl:variable`, referenced as `$name`;
+* `=` comparisons between a path and a value, a variable or an expression;
+* the functions `number(...)` and `substring-after(...)`;
+* arithmetic with `+` and `-` only, with a space on each side of the operator
+  (for example `$d - 1`).
+
+Do not use `<` or `>` comparisons, `count()`, `name()`, `local-name()`,
+`string()`, `text()` or other functions. Distinguish nodes by structure and by
+attributes. Rely on attributes and element names that identify an instance's
+role, not on brittle positional indexes or on the text content of fields.
 
 **ANCHOR:**
-Choose a set of one or more keys, KEYS, and write an anchor expression of the
-form:
+The *anchor* of an instance is one element that stands for the whole instance:
+normally the element that wraps the record (for example a list item, a table
+row or a container). It may hold the instance's marked nodes inside it, and it
+may itself be marked. Choose the anchor so that the relationships between
+instances can be read off the anchors.
 
-    ancestor-or-self::*[K1 or K2 or ...][1]
+Write an anchor expression of the form:
 
-where K1, K2, ... are the members of KEYS, each written as `@name` or `name`.
-Applied from any node inside an instance, this selects the instance's anchor.
-The names `K1`, `K2` and the others are placeholders: choose keys from the
-samples, and do not reuse names from these instructions.
+    ancestor-or-self::*[TEST][1]
 
-KEYS must satisfy all of the following. Check each one against every sample
-before you answer.
+where TEST identifies the anchor by existence of an attribute or child
+(`@k`, `k`), by an attribute value (`@k='v'`), or by `and` / `or` combinations
+of these. You may also restrict the element name (`ancestor-or-self::tag[TEST][1]`).
+The names `k`, `v`, `tag` and `TEST` here are placeholders: choose names and
+values from the samples, and do not reuse names from these instructions.
 
-* **Coverage:** every instance has at least one of KEYS. An instance may have
-  only some of them; the set as a whole must cover every instance.
-* **No nested duplicates:** no marked element within an instance other than its
-  anchor (for example an author or timestamp element) has any of KEYS. Otherwise
-  starting from inside that element selects the wrong node. Attributes such as
-  `class` are often shared by nested elements, so check them carefully.
-* **No non-instance elements:** no element outside the instances has any of
-  KEYS. In particular, an element that wraps the top-level instances (for
-  example a list, a section, or a table) must not carry any of KEYS.
+The expression must satisfy all of the following. Check each one against every
+sample before you answer.
 
-If no set of keys satisfies all three rules, do not guess. Choose the set that
-satisfies the most samples and make the stylesheets correct for the samples you
-were given.
+* **Agreement:** applied from every marked element of one instance, the
+  expression must select the same element. Applied from marked elements of
+  different instances, it must select different elements.
+* **Containment:** the selected element must contain, or be, all the marked
+  elements of its instance, and must not contain marked elements of any other
+  instance that is not its descendant.
+* **Coverage:** every instance has an anchor selected this way.
+* **No nested duplicates:** no element inside an instance other than its anchor
+  satisfies TEST. Otherwise starting from inside it selects the wrong node.
+  Attributes such as `id` and `class` are often shared by nested elements, so
+  check them carefully, and tighten TEST with a value or an element name when
+  they are.
+* **No non-instance elements:** no element outside the instances satisfies TEST.
+  In particular, an element that wraps all the instances (for example a list, a
+  section, or a table) must not satisfy it.
 
-**PARENT AND CHILDREN:**
-The parent is the nearest ancestor that is an anchor:
-
-    ancestor::*[K1 or K2 or ...][1]
-
-The children are the anchors one step below, whether they are direct child
-elements or sit beneath a wrapper element such as a list item or a div:
-
-    *[K1 or K2 or ...] | *[not(K1 or K2 or ...)]/*[K1 or K2 or ...]
-
-This reaches only one level of non-anchor wrapper. Children that sit deeper than
-one non-anchor level below their parent cannot be reached with it. If the
-samples show children at irregular depths, make the children expression cover
-every depth shown in the samples, but never reach grandchildren.
-
-The parent of a top-level instance is nothing. If `ancestor::*[...][1]` would
-select a wrapper element or an element that is not an instance, the rule for
-non-instance elements above has been broken.
+If no expression satisfies all five rules, do not guess. Choose the expression
+that satisfies the most samples.
 
 **XSLT:**
 Provide the following:
 
 - `anchor_xpath`: the anchor expression, applied from any node inside an
-  instance.
+  instance. It selects that instance's anchor.
 - `child_to_parent_xslt`: a stylesheet that starts from the anchor of a child
   instance and locates the anchor of its parent. It must locate at most one
-  node.
+  element. This is the most important output: make it correct for every
+  arrangement shown in the samples.
 - `parent_to_child_xslt`: a stylesheet that starts from the anchor of a parent
   instance and locates the anchors of all of its *direct* children, never
-  grandchildren.
+  grandchildren. If the hierarchy style does not let you locate exactly the
+  direct children (for example in a depth-cue list, where the extent of a
+  parent's children cannot be bounded), locate nothing rather than a wrong set.
 
-Each stylesheet starts from an instance's anchor and must locate only the
-anchors of other instances: never the starting element itself, marked elements
-within an instance, leaves, wrapper elements, or other nodes. The two
-stylesheets are applied independently, so each must be correct on its own.
+Each stylesheet starts from the anchor element of an instance and must locate
+only the anchors of other instances: never the starting element itself, other
+marked nodes within an instance, or arbitrary container elements. The two
+stylesheets are applied independently of each other, so each must be correct on
+its own.
 
 Requirements:
 
-* Locate only direct relatives: parents, never grandparents; children, never
+* Locate only *direct* relatives: parents, never grandparents; children, never
   further descendants.
 * Locating nothing is correct for a top-level instance (no parent) or a leaf
   (no children). Never locate the wrong node instead.
-* Rely on structure and on attributes or element names that identify an
-  instance's role, not on positional indexes or on the text content of fields.
+* Each stylesheet must handle every structural arrangement shown in the samples
+  (for example, children nested inside a sub-container in some places and
+  following the parent as siblings in others), combined into a single
+  stylesheet.
+* Write the simplest stylesheet that is correct. Prefer a single template with
+  a few location steps over elaborate logic.
 * Every expression must be valid XPath 1.0 with balanced brackets.
-* If the hierarchy is expressed by a reference attribute instead of nesting
-  (for example an `id` attribute on one instance and a `parent` attribute whose
-  value matches it), note this in the stylesheet as a comment and write the
-  expression that navigates by nesting as far as the samples allow.
 
 The stylesheet format is:
 
@@ -137,16 +167,25 @@ The stylesheet format is:
   an attribute.
 * The template body may contain only `xsl:variable` (with `name` and `select`)
   and `xsl:copy-of` (with `select`). The nodes selected by `xsl:copy-of` are the
-  result.
+  result. Write no literal result elements and no other XSLT instructions.
+* Inside the template, the starting node is the context node. Variables are
+  evaluated in the order they are written and may be used in later selections.
 * Use `/` for single steps. Avoid `//` unless the nesting depth is genuinely
   unknown.
+* Comments are allowed, for example to note that the hierarchy is expressed by a
+  reference.
 
-The examples below use placeholder names. Do not copy their names into your
-answer; use the names from the samples.
+The examples below use placeholder names such as `k`, `d` and `r`. Do not copy
+them into your answer; use the names from the samples.
 
-Example (placeholder key `@k` and wrapper-aware children) for a page where every
-instance has a `@k` attribute, and the children are direct child elements or
-sit beneath a wrapper:
+**Example A: nesting.** Every instance's anchor has `@k`; children are direct
+child elements or sit beneath one wrapper.
+
+Anchor expression:
+
+    ancestor-or-self::*[@k][1]
+
+Child to parent:
 
     <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
       <xsl:template match="*">
@@ -154,9 +193,50 @@ sit beneath a wrapper:
       </xsl:template>
     </xsl:stylesheet>
 
+Parent to child:
+
     <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
       <xsl:template match="*">
         <xsl:copy-of select="*[@k] | *[not(@k)]/*[@k]"/>
+      </xsl:template>
+    </xsl:stylesheet>
+
+**Example B: depth cue in a flat list.** Anchors are sibling `row` elements with
+`@k`; each row holds its depth in the attribute `@d` of a cell found at the
+relative path `cell/@d`. The parent is the nearest preceding row whose depth is
+one less. A top-level row has depth 0, so the comparison finds nothing.
+
+Anchor expression:
+
+    ancestor-or-self::row[@k][1]
+
+Child to parent:
+
+    <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:template match="*">
+        <xsl:variable name="depth" select="cell/@d"/>
+        <xsl:copy-of select="preceding-sibling::row[@k][cell/@d = $depth - 1][1]"/>
+      </xsl:template>
+    </xsl:stylesheet>
+
+Parent to child (a parent's children cannot be bounded in a flat list, so
+nothing is located):
+
+    <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:template match="*">
+      </xsl:template>
+    </xsl:stylesheet>
+
+**Example C: reference.** Anchors are sibling `row` elements; each row's `@k`
+holds its identifier, and a link at the relative path `meta/a/@href` has the
+form `#identifier` pointing at its parent.
+
+Child to parent:
+
+    <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
+      <xsl:template match="*">
+        <xsl:variable name="ref" select="substring-after(meta/a/@href, '#')"/>
+        <xsl:copy-of select="../row[@k = $ref]"/>
       </xsl:template>
     </xsl:stylesheet>
 
