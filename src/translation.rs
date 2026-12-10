@@ -14,7 +14,7 @@ use crate::normalization;
 use crate::package::Package;
 use crate::prelude::*;
 use crate::provider::Provider;
-use crate::reports::{report_translated_graph, report_translation_nodes};
+use crate::reports::{report_translated_graph, report_translation_nodes, report_translation_initialization};
 use crate::translation_context::TranslationContext;
 use crate::translation_node::TranslationNode;
 
@@ -43,6 +43,11 @@ pub async fn translate<P: Provider, R: Reasoner>(
 
     let elapsed = start.elapsed();
     log::info!("init_translation_context: {:.2?}", elapsed);
+
+    #[cfg(debug_assertions)]
+    {
+        report_translation_initialization(Arc::clone(&translation_context)).await?;
+    }
 
     stage.finish();
 

@@ -890,6 +890,45 @@ pub async fn report_translated_graph(
     Ok(())
 }
 
+pub async fn report_translation_initialization(
+    translation_context: Arc<RwLock<TranslationContext>>,
+) -> Result<(), Errors> {
+    let (source, target) = {
+        let lock = read_lock!(translation_context);
+        (lock.source.clone(), lock.target.clone())
+    };
+
+    let format = DocumentFormat::default(); // Json
+
+    report!("{}=== Translation Initialization Report ==={}", GREEN, RESET);
+
+    for (label, contexts) in [("Source", &source), ("Target", &target)] {
+        for (idx, normalization_context) in contexts.iter().enumerate() {
+            let normalized = {
+                let lock = read_lock!(normalization_context);
+                lock.normalized
+                    .as_ref()
+                    .ok_or_else(|| {
+                        Errors::DeficientNormalizationContextError(format!(
+                            "{} normalized graph [{}] not provided in normalization context",
+                            label, idx
+                        ))
+                    })?
+                    .clone()
+            };
+
+            let document = Document::from_normal_meta_context(&normalized, &format)?;
+            let value: serde_json::Value = serde_json::from_str(&document.data)?;
+            let pretty = serde_json::to_string_pretty(&value)?;
+
+            report!("{}--- {} normalized graph [{}] ---{}", GREEN, label, idx, RESET);
+            report!("{}{}{}", GREEN, pretty, RESET);
+        }
+    }
+
+    Ok(())
+}
+
 fn strip_ansi(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut chars = s.chars().peekable();
