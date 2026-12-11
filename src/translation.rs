@@ -8,6 +8,7 @@ use crate::document_format::DocumentFormat;
 use crate::graph_node::{Graph, GraphNode};
 use crate::network::Network;
 use crate::node_analysis::generate_translation_nodes;
+use crate::network_analysis::generate_translation_networks;
 use crate::normal_context::NormalContext;
 use crate::normal_meta_context::NormalMetaContext;
 use crate::normalization;
@@ -50,6 +51,25 @@ pub async fn translate<P: Provider, R: Reasoner>(
     }
 
     stage.finish();
+
+
+    let start = Instant::now();
+    let stage = execution_context.enter_stage("Network translation");
+
+    let _ = generate_translation_networks(
+        Arc::clone(&provider),
+        Arc::clone(&reasoner),
+        Arc::clone(&translation_context),
+        options,
+        &stage,
+    )
+    .await?;
+
+
+
+    unimplemented!();
+
+
 
     let start = Instant::now();
     let stage = execution_context.enter_stage("Node translation");

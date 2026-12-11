@@ -12,6 +12,16 @@ use crate::normalization_context::NormalizationContext;
 use crate::prelude::*;
 use crate::provider::Provider;
 
+pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
+    provider: Arc<P>,
+    reasoner: Arc<R>,
+    translation_context: Arc<RwLock<TranslationContext>>,
+    options: &Options,
+    stage_context: &StageContext,
+) -> Result<(), Errors> {
+    unimplemented!()
+}
+
 pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
     provider: Arc<P>,
     reasoner: Arc<R>,
