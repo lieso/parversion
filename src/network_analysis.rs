@@ -19,6 +19,55 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
     options: &Options,
     stage_context: &StageContext,
 ) -> Result<(), Errors> {
+
+
+
+    let source_networks: Vec<Arc<BasisNetwork>> = {
+        let lock = read_lock!(translation_context);
+
+        lock.source
+            .iter()
+            .map(|normalization_context| {
+                let inner_lock = read_lock!(normalization_context);
+
+                inner_lock
+                    .basis_networks
+                    .as_ref()
+                    .map(|networks| networks.values().cloned().collect::<Vec<_>>())
+                    .ok_or(Errors::DeficientNormalizationContextError(
+                        "Basis networks not found in normalization context".to_string()
+                    ))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flatten()
+            .collect()
+    };
+
+
+    for network in source_networks {
+
+        log::debug!("-----------------------------------------------------------------------------------------------------");
+        log::debug!(
+            "--- Network [{}] ---",
+            network.id.to_string(),
+        );
+        log::debug!(
+            "basis nodes: {}",
+            network.basis_nodes.len(),
+        );
+        log::debug!(
+            "traversals: {}",
+            network.traversals.len(),
+        );
+        log::debug!("shape: {:?}", network.shape);
+
+    }
+
+
+
+
+
     unimplemented!()
 }
 
