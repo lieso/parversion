@@ -1,4 +1,8 @@
+use std::sync::Arc;
 use tokio::task::JoinError;
+
+use crate::basis_node::BasisNode;
+use crate::basis_network::BasisNetwork;
 
 #[derive(Clone, Debug)]
 pub enum Errors {
@@ -54,4 +58,10 @@ impl From<serde_json::Error> for Errors {
     fn from(e: serde_json::Error) -> Self {
         Errors::JsonParseError(e.to_string())
     }
+}
+
+#[derive(Clone, Debug)]
+pub enum BasisNodeOrNetwork {
+    BasisNetwork(Arc<BasisNetwork>),
+    BasisNode(Arc<BasisNode>),
 }

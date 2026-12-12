@@ -34,7 +34,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
                     .basis_networks
                     .as_ref()
                     .map(|networks| networks.values().cloned().collect::<Vec<_>>())
-                    .ok_or(Errors::DeficientNormalizationContextError(
+                    .ok_or_else(|| Errors::DeficientNormalizationContextError(
                         "Basis networks not found in normalization context".to_string()
                     ))
             })
@@ -52,7 +52,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
                     .basis_networks
                     .as_ref()
                     .map(|networks| networks.values().cloned().collect::<Vec<_>>())
-                    .ok_or(Errors::DeficientNormalizationContextError(
+                    .ok_or_else(|| Errors::DeficientNormalizationContextError(
                         "Basis networks not found in normalization context".to_string()
                     ))
             })
@@ -78,7 +78,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
                     .basis_nodes
                     .as_ref()
                     .map(|nodes| nodes.values().cloned().collect::<Vec<_>>())
-                    .ok_or(Errors::DeficientNormalizationContextError(
+                    .ok_or_else(|| Errors::DeficientNormalizationContextError(
                         "Basis nodes not found in normalization context".to_string()
                     ))
             })
@@ -87,6 +87,34 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
             .flatten()
             .collect()
     };
+
+
+
+
+    // Cartesian product of source networks and target networks + target nodes
+    // An entire enumeration network may need to map to a single node
+
+    let cartesian_product: Vec<(
+        Arc<BasisNetwork>,
+        BasisNodeOrNetwork
+    )> = source_networks
+        .iter()
+        .flat_map(|source_network| {
+            let networks = target_networks
+                .iter()
+                .cloned()
+                .map(BasisNodeOrNetwork::BasisNetwork);
+
+            let nodes = target_nodes
+                .iter()
+                .cloned()
+                .map(BasisNodeOrNetwork::BasisNode);
+
+            networks
+                .chain(nodes)
+                .map(move |target| (Arc::clone(source_network), target))
+        })
+        .collect();
 
 
 
