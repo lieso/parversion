@@ -11,6 +11,7 @@ use crate::node_relationship::{NodeRelationship, NodeRelationshipType};
 use crate::normalization_context::NormalizationContext;
 use crate::prelude::*;
 use crate::provider::Provider;
+use crate::translation_network::TranslationNetwork;
 
 pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
     provider: Arc<P>,
@@ -118,11 +119,49 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
 
 
+    log::info!("cartesian product length: {}", cartesian_product.len());
 
+    let mut handles = Vec::new();
 
+    for (source_network, basis_node_or_network) in cartesian_product {
+        let cloned_provider = Arc::clone(&provider);
+        let cloned_reasoner = Arc::clone(&reasoner);
+        let cloned_translation_context = Arc::clone(&translation_context);
+        let cloned_stage_context = stage_context.clone();
+        let cloned_options = options.clone();
+
+        let handle: tokio::task::JoinHandle<Result<_, Errors>> = task::spawn(async move {
+            let maybe_translation_network = generate_translation_network(
+                cloned_provider,
+                cloned_reasoner,
+                cloned_translation_context,
+                source_network,
+                basis_node_or_network,
+                &cloned_options,
+                &cloned_stage_context,
+            )
+            .await?;
+
+            Ok(maybe_translation_network)
+        });
+
+        handles.push(handle);
+    }
 
 
     unimplemented!()
+}
+
+async fn generate_translation_network<P: Provider, R: Reasoner>(
+    provider: Arc<P>,
+    reasoner: Arc<R>,
+    translation_context: Arc<RwLock<TranslationContext>>,
+    source_network: Arc<BasisNetwork>,
+    target_basis_node_or_network: BasisNodeOrNetwork,
+    options: &Options,
+    stage_context: &StageContext,
+) -> Result<Option<TranslationNetwork>, Errors> {
+    unimplemented!();
 }
 
 pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
