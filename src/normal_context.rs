@@ -41,6 +41,42 @@ impl NormalContext {
         Ok(result)
     }
 
+    pub fn generate_context_string_translation_network(
+        &self,
+        normalization_context: Arc<RwLock<NormalizationContext>>,
+    ) -> Result<String, Errors> {
+        let object = self
+            .data_node
+            .to_json_nodes()
+            .into_iter()
+            .fold(Map::new(), |mut map, json_node| {
+                let json = json_node.json;
+                match map.remove(&json.key) {
+                    Some(Value::Array(mut arr)) => {
+                        arr.push(json.value);
+                        map.insert(json.key, Value::Array(arr));
+                    }
+                    Some(existing) => {
+                        map.insert(json.key, json!([existing, json.value]));
+                    }
+                    None => {
+                        map.insert(json.key, json.value);
+                    }
+                }
+                map
+            });
+
+        let json = serde_json::to_string_pretty(&Value::Object(object))?;
+
+        Ok(format!(
+            r##"
+[NETWORK]
+{}
+"##,
+            json,
+        ))
+    }
+
     pub fn generate_context_string_translation_node(
         &self,
         translation_context: Arc<RwLock<TranslationContext>>,

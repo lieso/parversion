@@ -31,7 +31,7 @@ pub async fn translation_network<R: Reasoner>(
         Arc::clone(&translation_context),
         left,
         right,
-    )?;
+)?;
     log::debug!("┌─── USER PROMPT ───────────────────────────────────────────────┐");
     log::debug!("{}", user_prompt);
     log::debug!("└───────────────────────────────────────────────────────────────┘");
@@ -124,27 +124,29 @@ fn make_network_context(
     network: Arc<BasisNetwork>,
 ) -> Result<String, Errors> {
     let parent = Arc::new(RwLock::new(GraphNode::detached()));
-    let meta = network.apply(Arc::clone(&normalization_context), parent)?;
+    let normal_meta_context = network.apply(Arc::clone(&normalization_context), parent)?;
 
     let sample_size = read_lock!(normalization_context).context_sample_size;
-    let children = read_lock!(meta.graph_root).children.clone();
+    let children = read_lock!(normal_meta_context.graph_root).children.clone();
+    let sample = sample_random(children, sample_size);
 
-    sample_random(children, sample_size)
-        .iter()
-        .map(|child| {
-            let id = read_lock!(child).id.clone();
-            let normal_context = meta.contexts_lookup.get(&id).cloned().ok_or_else(|| {
-                Errors::DeficientNormalizationContextError(format!(
-                    "No normal context found for graph node {}", id.to_string()
-                ))
-            })?;
-            Context::generate_context_string_network_relationship(
-                Arc::clone(&normalization_context),
-                normal_context.contexts.clone(),
-            )
+    sample.iter().try_fold(String::new(), |acc, child| {
+        let id = read_lock!(child).id.clone();
+        let normal_context = normal_meta_context.contexts_lookup.get(&id).cloned().ok_or_else(|| {
+            Errors::DeficientNormalizationContextError(format!(
+                "No normal context found for graph node {}", id.to_string()
+            ))
+        })?;
+
+        let context_string = normal_context
+            .generate_context_string_translation_network(Arc::clone(&normalization_context))?;
+
+        Ok::<String, Errors>(if acc.is_empty() {
+            context_string
+        } else {
+            format!("{}\n\n---SNIPPET SEPARATOR---\n\n{}", acc, context_string)
         })
-        .collect::<Result<Vec<_>, _>>()
-        .map(|snippets| snippets.join("\n\n---SNIPPET SEPARATOR---\n\n"))
+    })
 }
 
 fn make_node_context(
