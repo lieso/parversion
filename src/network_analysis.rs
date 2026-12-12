@@ -22,10 +22,10 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
 
 
-    let source_networks: Vec<Arc<BasisNetwork>> = {
+    let (source_networks, target_networks): (Vec<Arc<BasisNetwork>>, Vec<Arc<BasisNetwork>>) = {
         let lock = read_lock!(translation_context);
 
-        lock.source
+        let source_networks = lock.source
             .iter()
             .map(|normalization_context| {
                 let inner_lock = read_lock!(normalization_context);
@@ -41,28 +41,54 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
             .collect::<Result<Vec<_>, _>>()?
             .into_iter()
             .flatten()
+            .collect();
+
+        let target_networks = lock.target
+            .iter()
+            .map(|normalization_context| {
+                let inner_lock = read_lock!(normalization_context);
+
+                inner_lock
+                    .basis_networks
+                    .as_ref()
+                    .map(|networks| networks.values().cloned().collect::<Vec<_>>())
+                    .ok_or(Errors::DeficientNormalizationContextError(
+                        "Basis networks not found in normalization context".to_string()
+                    ))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flatten()
+            .collect();
+
+        (source_networks, target_networks)
+    };
+
+
+
+    let target_nodes: Vec<Arc<BasisNode>> = {
+        let lock = read_lock!(translation_context);
+
+        lock.target
+            .iter()
+            .map(|normalization_context| {
+                let inner_lock = read_lock!(normalization_context);
+
+                inner_lock
+                    .basis_nodes
+                    .as_ref()
+                    .map(|nodes| nodes.values().cloned().collect::<Vec<_>>())
+                    .ok_or(Errors::DeficientNormalizationContextError(
+                        "Basis nodes not found in normalization context".to_string()
+                    ))
+            })
+            .collect::<Result<Vec<_>, _>>()?
+            .into_iter()
+            .flatten()
             .collect()
     };
 
 
-    for network in source_networks {
-
-        log::debug!("-----------------------------------------------------------------------------------------------------");
-        log::debug!(
-            "--- Network [{}] ---",
-            network.id.to_string(),
-        );
-        log::debug!(
-            "basis nodes: {}",
-            network.basis_nodes.len(),
-        );
-        log::debug!(
-            "traversals: {}",
-            network.traversals.len(),
-        );
-        log::debug!("shape: {:?}", network.shape);
-
-    }
 
 
 
