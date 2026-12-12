@@ -139,7 +139,10 @@ fn make_network_context(
         })?;
 
         let context_string = normal_context
-            .generate_context_string_translation_network(Arc::clone(&normalization_context))?;
+            .generate_context_string_translation_network(
+                Arc::clone(&normalization_context),
+                &normal_meta_context
+            )?;
 
         Ok::<String, Errors>(if acc.is_empty() {
             context_string

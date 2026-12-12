@@ -3,10 +3,11 @@ use std::sync::{Arc, RwLock};
 
 use crate::context::Context;
 use crate::data_node::DataNode;
-use crate::graph_node::GraphNode;
+use crate::graph_node::{Graph, GraphNode};
 use crate::json_node::JsonNode;
 use crate::network::Network;
 use crate::prelude::*;
+use crate::normal_meta_context::NormalMetaContext;
 
 #[derive(Clone, Debug)]
 pub struct NormalContext {
@@ -44,36 +45,106 @@ impl NormalContext {
     pub fn generate_context_string_translation_network(
         &self,
         normalization_context: Arc<RwLock<NormalizationContext>>,
+        normal_meta_context: &NormalMetaContext
     ) -> Result<String, Errors> {
-        let object = self
-            .data_node
-            .to_json_nodes()
-            .into_iter()
-            .fold(Map::new(), |mut map, json_node| {
-                let json = json_node.json;
-                match map.remove(&json.key) {
-                    Some(Value::Array(mut arr)) => {
-                        arr.push(json.value);
-                        map.insert(json.key, Value::Array(arr));
-                    }
-                    Some(existing) => {
-                        map.insert(json.key, json!([existing, json.value]));
-                    }
-                    None => {
-                        map.insert(json.key, json.value);
+
+        let mut result: Value = Value::Object(Map::new());
+
+        fn recurse(
+            normal_meta_context: &NormalMetaContext,
+            graph_node: Graph,
+            network: Option<Arc<Network>>,
+            result: &mut Value,
+        ) {
+            if let Some(context) = normal_meta_context
+                .contexts_lookup
+                .get(&read_lock!(graph_node).id)
+            {
+                let data_node = &context.data_node;
+                let json_nodes: Vec<JsonNode> = data_node.to_json_nodes();
+                for json_node in json_nodes {
+                    let json = json_node.json;
+                    let value = json.value;
+
+                    if let Value::Object(ref mut map) = result {
+                        match map.get_mut(&json.key) {
+                            Some(Value::Array(arr)) => {
+                                arr.push(value);
+                            }
+                            Some(existing) => {
+                                let existing_value = existing.clone();
+                                *existing = json!(vec![existing_value, value]);
+                            }
+                            None => {
+                                map.insert(json.key, value);
+                            }
+                        }
                     }
                 }
-                map
-            });
+            }
 
-        let json = serde_json::to_string_pretty(&Value::Object(object))?;
+            for child in &read_lock!(graph_node).children {
+                let child_context = normal_meta_context
+                    .contexts_lookup
+                    .get(&read_lock!(child).id)
+                    .unwrap();
+
+                let is_network_boundary = network
+                    .as_ref()
+                    .is_none_or(|network| child_context.network.id != network.id);
+
+                if is_network_boundary {
+                    let mut inner_result: Value = Value::Object(Map::new());
+
+                    recurse(
+                        normal_meta_context,
+                        Arc::clone(child),
+                        Some(child_context.network.clone()),
+                        &mut inner_result,
+                    );
+
+                    let inner_result_value = inner_result.clone();
+
+                    if let Value::Object(ref mut map) = result {
+                        if let Some(existing_object) = map.get_mut(&child_context.network.name) {
+                            if let Value::Array(ref mut arr) = existing_object {
+                                arr.push(inner_result_value.clone());
+                            } else {
+                                *existing_object = json!(vec![
+                                    existing_object.clone(),
+                                    inner_result_value.clone()
+                                ]);
+                            }
+                        } else {
+                            map.insert(child_context.network.name.clone(), inner_result_value);
+                        }
+                    }
+                } else {
+                    recurse(
+                        normal_meta_context,
+                        Arc::clone(child),
+                        network.clone(),
+                        result,
+                    );
+                }
+            }
+        }
+
+        recurse(
+            normal_meta_context,
+            Arc::clone(&self.graph_node),
+            None,
+            &mut result,
+        );
+
+        let data = serde_json::to_string_pretty(&result).expect("Could not make a JSON string");
 
         Ok(format!(
             r##"
 [NETWORK]
 {}
 "##,
-            json,
+            data,
         ))
     }
 
