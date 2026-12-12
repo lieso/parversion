@@ -23,7 +23,10 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
 
 
-    let (source_networks, target_networks): (Vec<Arc<BasisNetwork>>, Vec<Arc<BasisNetwork>>) = {
+    let (source_networks, target_networks): (
+        Vec<(Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>)>,
+        Vec<(Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>)>
+    ) = {
         let lock = read_lock!(translation_context);
 
         let source_networks = lock.source
@@ -34,7 +37,13 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
                 inner_lock
                     .basis_networks
                     .as_ref()
-                    .map(|networks| networks.values().cloned().collect::<Vec<_>>())
+                    .map(|networks| {
+                        networks
+                            .values()
+                            .cloned()
+                            .map(|network| (Arc::clone(normalization_context), network))
+                            .collect::<Vec<_>>()
+                    })
                     .ok_or_else(|| Errors::DeficientNormalizationContextError(
                         "Basis networks not found in normalization context".to_string()
                     ))
@@ -52,7 +61,13 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
                 inner_lock
                     .basis_networks
                     .as_ref()
-                    .map(|networks| networks.values().cloned().collect::<Vec<_>>())
+                    .map(|networks| {
+                        networks
+                            .values()
+                            .cloned()
+                            .map(|network| (Arc::clone(normalization_context), network))
+                            .collect::<Vec<_>>()
+                    })
                     .ok_or_else(|| Errors::DeficientNormalizationContextError(
                         "Basis networks not found in normalization context".to_string()
                     ))
@@ -67,7 +82,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
 
 
-    let target_nodes: Vec<Arc<BasisNode>> = {
+    let target_nodes: Vec<(Arc<RwLock<NormalizationContext>>, Arc<BasisNode>)> = {
         let lock = read_lock!(translation_context);
 
         lock.target
@@ -78,7 +93,13 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
                 inner_lock
                     .basis_nodes
                     .as_ref()
-                    .map(|nodes| nodes.values().cloned().collect::<Vec<_>>())
+                    .map(|nodes| {
+                        nodes
+                            .values()
+                            .cloned()
+                            .map(|node| (Arc::clone(normalization_context), node))
+                            .collect::<Vec<_>>()
+                    })
                     .ok_or_else(|| Errors::DeficientNormalizationContextError(
                         "Basis nodes not found in normalization context".to_string()
                     ))
@@ -96,24 +117,24 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
     // An entire enumeration network may need to map to a single node
 
     let cartesian_product: Vec<(
-        Arc<BasisNetwork>,
-        BasisNodeOrNetwork
+        (Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>),
+        (Arc<RwLock<NormalizationContext>>, BasisNodeOrNetwork)
     )> = source_networks
         .iter()
-        .flat_map(|source_network| {
+        .flat_map(|source| {
             let networks = target_networks
                 .iter()
                 .cloned()
-                .map(BasisNodeOrNetwork::BasisNetwork);
+                .map(|(context, network)| (context, BasisNodeOrNetwork::BasisNetwork(network)));
 
             let nodes = target_nodes
                 .iter()
                 .cloned()
-                .map(BasisNodeOrNetwork::BasisNode);
+                .map(|(context, node)| (context, BasisNodeOrNetwork::BasisNode(node)));
 
             networks
                 .chain(nodes)
-                .map(move |target| (Arc::clone(source_network), target))
+                .map(move |target| (source.clone(), target))
         })
         .collect();
 
@@ -131,7 +152,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
         let cloned_options = options.clone();
 
         let handle: tokio::task::JoinHandle<Result<_, Errors>> = task::spawn(async move {
-            let maybe_translation_network = generate_translation_network(
+            generate_translation_network(
                 cloned_provider,
                 cloned_reasoner,
                 cloned_translation_context,
@@ -140,14 +161,21 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
                 &cloned_options,
                 &cloned_stage_context,
             )
-            .await?;
-
-            Ok(maybe_translation_network)
+            .await
         });
 
         handles.push(handle);
     }
 
+    let results = try_join_all(handles).await?;
+
+    let translation_nodes: Vec<Arc<TranslationNetwork>> = results
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .map(Arc::new)
+        .collect();
 
     unimplemented!()
 }
@@ -156,13 +184,13 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
     provider: Arc<P>,
     reasoner: Arc<R>,
     translation_context: Arc<RwLock<TranslationContext>>,
-    source_network: Arc<BasisNetwork>,
-    target: BasisNodeOrNetwork,
+    source_network: (Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>),
+    target: (Arc<RwLock<NormalizationContext>>, BasisNodeOrNetwork),
     options: &Options,
     stage_context: &StageContext,
 ) -> Result<Option<TranslationNetwork>, Errors> {
     let target_lineage = {
-        match target {
+        match target.1 {
             BasisNodeOrNetwork::BasisNode(ref basis_node) => basis_node.lineage.clone(),
             BasisNodeOrNetwork::BasisNetwork(ref basis_network) => basis_network.lineage.clone(),
         }
@@ -170,7 +198,7 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
 
     if !options.regenerate {
         if let Some(translation_network) = provider
-            .get_translation_network(&source_network.lineage, &target_lineage)
+            .get_translation_network(&source_network.1.lineage, &target_lineage)
             .await?
         {
             stage_context.record_events("Network translation", 0, 0.0);
@@ -181,7 +209,7 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
     let (maybe_translation_network, metadata) = reasoner
         .translation_network(
             Arc::clone(&translation_context),
-            Arc::clone(&source_network),
+            source_network.clone(),
             target.clone(),
         )
         .await?;

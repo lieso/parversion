@@ -326,8 +326,8 @@ pub trait Reasoner: Send + Sync + Sized + 'static {
     async fn translation_network(
         &self,
         translation_context: Arc<RwLock<TranslationContext>>,
-        left: Arc<BasisNetwork>,
-        right: BasisNodeOrNetwork,
+        left: (Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>),
+        right: (Arc<RwLock<NormalizationContext>>, BasisNodeOrNetwork),
     ) -> Result<(Option<TranslationNetwork>, ReasonerMetadata), Errors> {
         translation_network::translation_network(self, translation_context, left, right).await
     }

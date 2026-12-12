@@ -6,12 +6,175 @@ use crate::prelude::*;
 use crate::translation_network::TranslationNetwork;
 use crate::basis_network::BasisNetwork;
 use crate::reasoner::{Capability, Reasoner, ReasonerErrors, ReasonerMetadata};
+use super::sampling::sample_random;
+use crate::graph_node::GraphNode;
+use crate::normal_context::NormalContext;
+use crate::basis_node::BasisNode;
+
+#[derive(Deserialize, JsonSchema)]
+pub struct TranslationNetworkResponse {
+
+}
 
 pub async fn translation_network<R: Reasoner>(
     reasoner: &R,
     translation_context: Arc<RwLock<TranslationContext>>,
-    left: Arc<BasisNetwork>,
-    right: BasisNodeOrNetwork,
+    left: (Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>),
+    right: (Arc<RwLock<NormalizationContext>>, BasisNodeOrNetwork),
 ) -> Result<(Option<TranslationNetwork>, ReasonerMetadata), Errors> {
+    log::trace!("In translation_network");
+
+    let schema = serde_json::to_value(schemars::schema_for!(TranslationNetworkResponse))
+        .expect("Failed to serialise TranslationNetworkResponse schema");
+    let capability = Capability::Classify;
+    let user_prompt = get_user_prompt(
+        Arc::clone(&translation_context),
+        left,
+        right,
+    )?;
+    log::debug!("┌─── USER PROMPT ───────────────────────────────────────────────┐");
+    log::debug!("{}", user_prompt);
+    log::debug!("└───────────────────────────────────────────────────────────────┘");
+    let system_prompt = get_system_prompt(reasoner).await?;
+
+    log::debug!("");
+    log::debug!("╔═══════════════════════════════════════════════════════════════╗");
+    log::debug!("║                                                               ║");
+    log::debug!("║                   TRANSLATION NETWORK                         ║");
+    log::debug!("║                                                               ║");
+    log::debug!("╚═══════════════════════════════════════════════════════════════╝");
+    log::debug!("");
+    log::debug!("  Capability : {:?}", capability);
+    log::debug!("");
+    log::debug!("┌─── SYSTEM PROMPT ─────────────────────────────────────────────┐");
+    log::debug!("{}", system_prompt);
+    log::debug!("└───────────────────────────────────────────────────────────────┘");
+    log::debug!("");
+    log::debug!("┌─── USER PROMPT ───────────────────────────────────────────────┐");
+    log::debug!("{}", user_prompt);
+    log::debug!("└───────────────────────────────────────────────────────────────┘");
+    log::debug!("");
+    log::debug!("┌─── SCHEMA ────────────────────────────────────────────────────┐");
+    log::debug!(
+        "{}",
+        serde_json::to_string_pretty(&schema).unwrap_or_default()
+    );
+    log::debug!("└───────────────────────────────────────────────────────────────┘");
+    log::debug!("");
+
     unimplemented!()
+}
+
+async fn get_system_prompt<R: Reasoner>(reasoner: &R) -> Result<String, Errors> {
+    reasoner
+        .prompts()
+        .get("", "translation_network")
+        .await?
+        .ok_or_else(|| {
+            ReasonerErrors::UnavailableSystemPrompt(
+                "Expected a translation_network.txt system prompt in prompts directory".to_string(),
+            )
+            .into()
+        })
+}
+
+fn get_user_prompt(
+    translation_context: Arc<RwLock<TranslationContext>>,
+    left: (Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>),
+    right: (Arc<RwLock<NormalizationContext>>, BasisNodeOrNetwork),
+) -> Result<String, Errors> {
+    let (left_normalization_context, left_network) = left;
+    let (right_normalization_context, right_node_or_network) = right;
+
+    let left_context_string = make_network_context(
+        Arc::clone(&left_normalization_context),
+        Arc::clone(&left_network)
+    )?;
+
+    let right_context_string: String = {
+        match right_node_or_network {
+            BasisNodeOrNetwork::BasisNode(ref basis_node) => {
+                make_node_context(
+                    Arc::clone(&right_normalization_context),
+                    basis_node.clone(),
+                )?
+            }
+            BasisNodeOrNetwork::BasisNetwork(ref basis_network) => {
+                make_network_context(
+                    Arc::clone(&right_normalization_context),
+                    Arc::clone(&basis_network)
+                )?
+            }
+        }
+    };
+
+    Ok(format!(r##"
+[LEFT]
+{}
+
+[RIGHT]
+{}
+"##, left_context_string, right_context_string
+    ))
+
+}
+
+fn make_network_context(
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    network: Arc<BasisNetwork>,
+) -> Result<String, Errors> {
+    let parent = Arc::new(RwLock::new(GraphNode::detached()));
+    let meta = network.apply(Arc::clone(&normalization_context), parent)?;
+
+    let sample_size = read_lock!(normalization_context).context_sample_size;
+    let children = read_lock!(meta.graph_root).children.clone();
+
+    sample_random(children, sample_size)
+        .iter()
+        .map(|child| {
+            let id = read_lock!(child).id.clone();
+            let normal_context = meta.contexts_lookup.get(&id).cloned().ok_or_else(|| {
+                Errors::DeficientNormalizationContextError(format!(
+                    "No normal context found for graph node {}", id.to_string()
+                ))
+            })?;
+            Context::generate_context_string_network_relationship(
+                Arc::clone(&normalization_context),
+                normal_context.contexts.clone(),
+            )
+        })
+        .collect::<Result<Vec<_>, _>>()
+        .map(|snippets| snippets.join("\n\n---SNIPPET SEPARATOR---\n\n"))
+}
+
+fn make_node_context(
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    basis_node: Arc<BasisNode>,
+) -> Result<String, Errors> {
+    let basis_node_contexts = {
+        let lock = read_lock!(normalization_context);
+        lock.basis_node_contexts.clone().ok_or_else(|| {
+            Errors::DeficientNormalizationContextError(
+                "Basis node contexts not provided in meta context".to_string(),
+            )
+        })?
+    };
+    let contexts: Vec<Arc<Context>> = basis_node_contexts.get(&basis_node.id).unwrap().to_vec();
+    let contexts = sample_random(
+        contexts.to_vec(),
+        read_lock!(normalization_context).context_sample_size,
+    );
+
+    contexts.iter().try_fold(String::new(), |acc, context| {
+        let context_string = context.generate_context_string_node_relationship(
+            Arc::clone(&normalization_context),
+            basis_node.clone(),
+        )?;
+
+        Ok::<String, Errors>(if acc.is_empty() {
+            context_string
+        } else {
+            format!("{}\n\n---SNIPPET SEPARATOR---\n\n{}", acc, context_string)
+        })
+    })
 }
