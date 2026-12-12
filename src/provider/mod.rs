@@ -11,6 +11,7 @@ use crate::network_relationship::NetworkRelationship;
 use crate::node_relationship::NodeRelationship;
 use crate::prelude::*;
 use crate::translation_node::TranslationNode;
+use crate::translation_network::TranslationNetwork;
 
 #[cfg(feature = "yaml-provider")]
 pub mod yaml;
@@ -117,6 +118,11 @@ pub trait Provider: Send + Sync + Sized + 'static {
         right: &Lineage,
         translation_nodes: Vec<TranslationNode>,
     ) -> Result<(), Errors>;
+    async fn get_translation_network(
+        &self,
+        left: &Lineage,
+        right: &Lineage,
+    ) -> Result<Option<Option<TranslationNetwork>>, Errors>;
 }
 
 pub struct VoidProvider;
@@ -277,5 +283,13 @@ impl Provider for VoidProvider {
         _translation_nodes: Vec<TranslationNode>,
     ) -> Result<(), Errors> {
         Ok(())
+    }
+
+    async fn get_translation_network(
+        &self,
+        left: &Lineage,
+        right: &Lineage,
+    ) -> Result<Option<Option<TranslationNetwork>>, Errors> {
+        Ok(None)
     }
 }

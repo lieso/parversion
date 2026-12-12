@@ -161,6 +161,23 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
     options: &Options,
     stage_context: &StageContext,
 ) -> Result<Option<TranslationNetwork>, Errors> {
+    let target_lineage = {
+        match target_basis_node_or_network {
+            BasisNodeOrNetwork::BasisNode(basis_node) => basis_node.lineage.clone(),
+            BasisNodeOrNetwork::BasisNetwork(basis_network) => basis_network.lineage.clone(),
+        }
+    };
+
+    if !options.regenerate {
+        if let Some(translation_network) = provider
+            .get_translation_network(&source_network.lineage, &target_lineage)
+            .await?
+        {
+            stage_context.record_events("Network translation", 0, 0.0);
+            return Ok(translation_network);
+        }
+    }
+
     unimplemented!();
 }
 
