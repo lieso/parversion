@@ -16,6 +16,7 @@ use crate::prompt_registry::PromptRegistry;
 use crate::transformation::Transformation;
 use crate::translation_node::TranslationNode;
 use crate::traversal::Traversal;
+use crate::translation_network::TranslationNetwork;
 
 mod backend;
 mod basis_field;
@@ -33,6 +34,7 @@ mod transformation;
 mod translation;
 mod translation_node;
 mod traversal;
+mod translation_network;
 
 #[cfg(feature = "openrouter-reasoner")]
 pub use backend::openrouter;
@@ -319,6 +321,15 @@ pub trait Reasoner: Send + Sync + Sized + 'static {
         right: Arc<BasisNetwork>,
     ) -> Result<(Traversal, ReasonerMetadata), Errors> {
         network_traversal::network_traversal(self, normalization_context, left, right).await
+    }
+
+    async fn translation_network(
+        &self,
+        translation_context: Arc<RwLock<TranslationContext>>,
+        left: Arc<BasisNetwork>,
+        right: BasisNodeOrNetwork,
+    ) -> Result<(Option<TranslationNetwork>, ReasonerMetadata), Errors> {
+        translation_network::translation_network(self, translation_context, left, right).await
     }
 }
 

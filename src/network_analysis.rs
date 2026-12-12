@@ -157,14 +157,14 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
     reasoner: Arc<R>,
     translation_context: Arc<RwLock<TranslationContext>>,
     source_network: Arc<BasisNetwork>,
-    target_basis_node_or_network: BasisNodeOrNetwork,
+    target: BasisNodeOrNetwork,
     options: &Options,
     stage_context: &StageContext,
 ) -> Result<Option<TranslationNetwork>, Errors> {
     let target_lineage = {
-        match target_basis_node_or_network {
-            BasisNodeOrNetwork::BasisNode(basis_node) => basis_node.lineage.clone(),
-            BasisNodeOrNetwork::BasisNetwork(basis_network) => basis_network.lineage.clone(),
+        match target {
+            BasisNodeOrNetwork::BasisNode(ref basis_node) => basis_node.lineage.clone(),
+            BasisNodeOrNetwork::BasisNetwork(ref basis_network) => basis_network.lineage.clone(),
         }
     };
 
@@ -177,6 +177,16 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
             return Ok(translation_network);
         }
     }
+
+    let (maybe_translation_network, metadata) = reasoner
+        .translation_network(
+            Arc::clone(&translation_context),
+            Arc::clone(&source_network),
+            target.clone(),
+        )
+        .await?;
+
+    stage_context.record_events("Network translation", metadata.tokens.into(), metadata.cost);
 
     unimplemented!();
 }
