@@ -123,6 +123,12 @@ pub trait Provider: Send + Sync + Sized + 'static {
         left: &Lineage,
         right: &Lineage,
     ) -> Result<Option<Option<TranslationNetwork>>, Errors>;
+    async fn save_translation_network(
+        &self,
+        left: &Lineage,
+        right: &Lineage,
+        translation_network: Option<TranslationNetwork>
+    ) -> Result<(), Errors>;
 }
 
 pub struct VoidProvider;
@@ -287,9 +293,18 @@ impl Provider for VoidProvider {
 
     async fn get_translation_network(
         &self,
-        left: &Lineage,
-        right: &Lineage,
+        _left: &Lineage,
+        _right: &Lineage,
     ) -> Result<Option<Option<TranslationNetwork>>, Errors> {
         Ok(None)
+    }
+
+    async fn save_translation_network(
+        &self,
+        _left: &Lineage,
+        _right: &Lineage,
+        _translation_network: Option<TranslationNetwork>
+    ) -> Result<(), Errors> {
+        Ok(())
     }
 }

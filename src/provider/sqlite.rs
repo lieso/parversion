@@ -668,6 +668,31 @@ impl Provider for SqliteProvider {
         .await
         .map_err(|_| Errors::UnexpectedError("Database operation failed".to_string()))?
     }
+
+    async fn save_translation_network(
+        &self,
+        left: &Lineage,
+        right: &Lineage,
+        translation_network: Option<TranslationNetwork>
+    ) -> Result<(), Errors> {
+        let conn = self.connection.clone();
+        let left_key = left.to_string();
+        let right_key = right.to_string();
+        let data = serialize(&translation_network)?;
+
+        task::spawn_blocking(move || {
+            let conn = conn.lock().map_err(|_| lock_err())?;
+            conn.execute(
+                "INSERT OR REPLACE INTO translation_networks (left_lineage, right_lineage, data) VALUES (?1, ?2, ?3)",
+                params![left_key, right_key, data],
+            )
+            .map_err(db_err)?;
+
+            Ok(())
+        })
+        .await
+        .map_err(|_| Errors::UnexpectedError("Database operatio failed".to_string()))?
+    }
 }
 
 fn basis_basis_nodes(basis_nodes: &[Arc<BasisNode>]) -> Result<String, Errors> {

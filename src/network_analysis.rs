@@ -216,7 +216,15 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
 
     stage_context.record_events("Network translation", metadata.tokens.into(), metadata.cost);
 
-    unimplemented!();
+    provider
+        .save_translation_network(
+            &source_network.1.lineage,
+            &target_lineage,
+            maybe_translation_network.clone()
+        )
+        .await?;
+
+    Ok(maybe_translation_network)
 }
 
 pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
