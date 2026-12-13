@@ -52,11 +52,10 @@ pub async fn translate<P: Provider, R: Reasoner>(
 
     stage.finish();
 
-
     let start = Instant::now();
     let stage = execution_context.enter_stage("Network translation");
 
-    let _ = generate_translation_networks(
+    let translation_networks = generate_translation_networks(
         Arc::clone(&provider),
         Arc::clone(&reasoner),
         Arc::clone(&translation_context),
@@ -65,7 +64,15 @@ pub async fn translate<P: Provider, R: Reasoner>(
     )
     .await?;
 
+    {
+        let mut lock = write_lock!(translation_context);
+        lock.update_translation_networks(translation_networks);
+    }
 
+    let elapsed = start.elapsed();
+    log::info!("genereate_translation_networks: {:.2?}", elapsed);
+
+    stage.finish();
 
     unimplemented!();
 

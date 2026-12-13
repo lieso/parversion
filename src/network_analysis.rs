@@ -19,7 +19,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
     translation_context: Arc<RwLock<TranslationContext>>,
     options: &Options,
     stage_context: &StageContext,
-) -> Result<(), Errors> {
+) -> Result<HashMap<TranslationNetworkID, Arc<TranslationNetwork>>, Errors> {
 
 
 
@@ -82,6 +82,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
 
 
+
     let target_nodes: Vec<(Arc<RwLock<NormalizationContext>>, Arc<BasisNode>)> = {
         let lock = read_lock!(translation_context);
 
@@ -109,6 +110,8 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
             .flatten()
             .collect()
     };
+
+
 
 
 
@@ -142,6 +145,10 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
     log::info!("cartesian product length: {}", cartesian_product.len());
 
+
+
+
+
     let mut handles = Vec::new();
 
     for (source_network, basis_node_or_network) in cartesian_product {
@@ -169,7 +176,7 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
     let results = try_join_all(handles).await?;
 
-    let translation_nodes: Vec<Arc<TranslationNetwork>> = results
+    let translation_networks: Vec<Arc<TranslationNetwork>> = results
         .into_iter()
         .collect::<Result<Vec<_>, _>>()?
         .into_iter()
@@ -177,7 +184,12 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
         .map(Arc::new)
         .collect();
 
-    unimplemented!()
+    let hashmap: HashMap<TranslationNetworkID, Arc<TranslationNetwork>> = translation_networks
+        .into_iter()
+        .map(|translation_network| (translation_network.id.clone(), translation_network))
+        .collect();
+
+    Ok(hashmap)
 }
 
 async fn generate_translation_network<P: Provider, R: Reasoner>(
