@@ -3,7 +3,7 @@ use serde::Deserialize;
 use std::sync::{Arc, RwLock};
 
 use crate::prelude::*;
-use crate::translation_network::TranslationNetwork;
+use crate::translation_network::{TranslationNetwork, TranslationNetworkMetadata};
 use crate::basis_network::BasisNetwork;
 use crate::reasoner::{Capability, Reasoner, ReasonerErrors, ReasonerMetadata};
 use super::sampling::sample_random;
@@ -34,8 +34,8 @@ pub async fn translation_network<R: Reasoner>(
     let capability = Capability::Classify;
     let user_prompt = get_user_prompt(
         Arc::clone(&translation_context),
-        left,
-        right,
+        left.clone(),
+        right.clone(),
 )?;
     let system_prompt = get_system_prompt(reasoner).await?;
 
@@ -75,9 +75,21 @@ pub async fn translation_network<R: Reasoner>(
     };
 
     if result.translatable {
-        unimplemented!()
+        let translation_network = TranslationNetwork {
+            id: ID::new(),
+            left_lineage: left.1.lineage.clone(),
+            right_lineage: match right.1 {
+                BasisNodeOrNetwork::BasisNode(ref basis_node) => basis_node.lineage.clone(),
+                BasisNodeOrNetwork::BasisNetwork(ref basis_network) => basis_network.lineage.clone()
+            },
+            metadata: TranslationNetworkMetadata {
+                prompts: vec![metadata.prompt_hash.clone()],
+            }
+        };
+
+        Ok((Some(translation_network), reasoner_metadata))
     } else {
-        return Ok((None, reasoner_metadata));
+        Ok((None, reasoner_metadata))
     }
 }
 
