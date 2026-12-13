@@ -17,7 +17,8 @@ pub struct TranslationNetworkResponse {
     pub left_entity: String,
     /// What a single RIGHT instance represents, in one sentence, ignoring LEFT.
     pub right_entity: String,
-    pub verdict: String,
+    /// If LEFT and RIGHT match
+    pub translatable: bool,
 }
 
 pub async fn translation_network<R: Reasoner>(
@@ -67,15 +68,17 @@ pub async fn translation_network<R: Reasoner>(
         .execute::<TranslationNetworkResponse>(&capability, &system_prompt, &user_prompt, schema)
         .await?;
 
-    log::debug!("result: {:?}", result);
-
     let reasoner_metadata = ReasonerMetadata {
         tokens: metadata.input_tokens + metadata.output_tokens,
         prompts: vec![metadata.prompt_hash.clone()],
         cost: metadata.cost.unwrap_or(0.0),
     };
 
-    return Ok((None, reasoner_metadata));
+    if result.translatable {
+        unimplemented!()
+    } else {
+        return Ok((None, reasoner_metadata));
+    }
 }
 
 async fn get_system_prompt<R: Reasoner>(reasoner: &R) -> Result<String, Errors> {

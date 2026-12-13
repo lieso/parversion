@@ -37,24 +37,27 @@ Work in this order.
 
 1. Describe LEFT on its own. In one sentence, say what one instance of LEFT
    represents. Describe the concept, not the keys. Do not look at RIGHT while
-   doing this.
-2. Describe RIGHT on its own, in the same way.
-3. Compare the two descriptions, not the key names or values.
+   doing this. Put this in left_entity.
+2. Describe RIGHT on its own, in the same way. Put this in right_entity.
+3. Compare the two descriptions, not the key names or values. Put your
+   comparison in reasoning.
+4. Set translatable.
 
-Choose **Match** only if the *whole* of LEFT and the *whole* of RIGHT denote the
-same concept, at the same level of granularity. It does not matter if the key
-names differ, if one side has extra fields the other lacks, if one side is
-split across several objects while the other is a single string, or if the
-documents are about different subjects entirely (a comment on a news site and a
-reply on a support forum are both "a user's reply in a discussion").
+Set **translatable to true** only if the *whole* of LEFT and the *whole* of
+RIGHT denote the same concept, at the same level of granularity. It does not
+matter if the key names differ, if one side has extra fields the other lacks,
+if one side is split across several objects while the other is a single
+string, or if the documents are about different subjects entirely (a comment on
+a news site and a reply on a support forum are both "a user's reply in a
+discussion").
 
-Choose **NoMatch** if any of the following hold:
+Set **translatable to false** if any of the following hold:
 
 - **Part-of is not same-as.** One side is a component of the other. For
   example, if LEFT is a whole comment (author, text, timestamp, link) and RIGHT
-  is only the URL of the author's profile, they are NoMatch, even though LEFT
-  contains an author URL. A shared field name or value is not evidence of a
-  match.
+  is only the URL of the author's profile, they are not translatable, even
+  though LEFT contains an author URL. A shared field name or value is not
+  evidence of a match.
 - **Different kind of thing.** For example a product versus a review of that
   product, a person versus a post by that person, a timestamp versus a
   duration.
@@ -64,25 +67,26 @@ Choose **NoMatch** if any of the following hold:
 - **Different level of granularity** where one side is a record and the other
   is a lone attribute of such a record.
 
-Representation differences are NOT grounds for NoMatch. A reply whose body is
+Representation differences are NOT grounds for false. A reply whose body is
 split into many paragraph objects on one side and held in a single string on
-the other is the same concept (the body text of a reply), so it is a Match.
+the other is the same concept (the body text of a reply), so translatable is
+true.
 
 **HANDLING NOISY SAMPLES:**
 
 Samples may include outliers: a snippet that is a fragment (e.g. only a link),
 or that belongs to a different entity type than the others. Judge each side by
 what its samples predominantly represent. Mention any outliers in your
-reasoning, but do not let a single outlier decide the verdict.
+reasoning, but do not let a single outlier decide the result.
 
 **WHEN UNSURE:**
 
 If you cannot tell what one side represents, or the evidence is mixed so that
-the two sides might or might not be the same concept, choose **NoMatch**. A
-false Match is more costly than a missed Match.
+the two sides might or might not be the same concept, set translatable to
+false. A false positive is more costly than a missed match.
 
 Do not assume a particular domain. Infer meaning from the structure and values
 shown.
 
 Respond with strictly valid JSON matching the provided schema: left_entity,
-right_entity, verdict.
+right_entity, reasoning, translatable.
