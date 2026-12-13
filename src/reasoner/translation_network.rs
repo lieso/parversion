@@ -11,9 +11,13 @@ use crate::graph_node::GraphNode;
 use crate::normal_context::NormalContext;
 use crate::basis_node::BasisNode;
 
-#[derive(Deserialize, JsonSchema)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct TranslationNetworkResponse {
-
+    /// What a single LEFT instance represents, in one sentence, ignoring RIGHT.
+    pub left_entity: String,
+    /// What a single RIGHT instance represents, in one sentence, ignoring LEFT.
+    pub right_entity: String,
+    pub verdict: String,
 }
 
 pub async fn translation_network<R: Reasoner>(
@@ -32,9 +36,6 @@ pub async fn translation_network<R: Reasoner>(
         left,
         right,
 )?;
-    log::debug!("┌─── USER PROMPT ───────────────────────────────────────────────┐");
-    log::debug!("{}", user_prompt);
-    log::debug!("└───────────────────────────────────────────────────────────────┘");
     let system_prompt = get_system_prompt(reasoner).await?;
 
     log::debug!("");
@@ -62,7 +63,19 @@ pub async fn translation_network<R: Reasoner>(
     log::debug!("└───────────────────────────────────────────────────────────────┘");
     log::debug!("");
 
-    unimplemented!()
+    let (result, metadata) = reasoner
+        .execute::<TranslationNetworkResponse>(&capability, &system_prompt, &user_prompt, schema)
+        .await?;
+
+    log::debug!("result: {:?}", result);
+
+    let reasoner_metadata = ReasonerMetadata {
+        tokens: metadata.input_tokens + metadata.output_tokens,
+        prompts: vec![metadata.prompt_hash.clone()],
+        cost: metadata.cost.unwrap_or(0.0),
+    };
+
+    return Ok((None, reasoner_metadata));
 }
 
 async fn get_system_prompt<R: Reasoner>(reasoner: &R) -> Result<String, Errors> {
