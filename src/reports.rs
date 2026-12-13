@@ -20,6 +20,7 @@ const RESET: &str = "\x1b[0m";
 const YELLOW: &str = "\x1b[33m";
 const RED: &str = "\x1b[31m";
 const ORANGE: &str = "\x1b[38;5;208m";
+const LIME: &str = "\x1b[38;5;154m";
 
 fn emit(msg: &str) {
     match read_lock!(CONFIG).dev.reports {
@@ -925,6 +926,68 @@ pub async fn report_translation_initialization(
             report!("{}{}{}", GREEN, pretty, RESET);
         }
     }
+
+    Ok(())
+}
+
+pub async fn report_translation_networks(
+    translation_context: Arc<RwLock<TranslationContext>>,
+) -> Result<(), Errors> {
+    let translation_networks = {
+        let lock = read_lock!(translation_context);
+        lock.translation_networks
+            .as_ref()
+            .ok_or_else(|| {
+                Errors::DeficientTranslationContextError(
+                    "Translation networks not provided in translation context".to_string(),
+                )
+            })?
+            .clone()
+    };
+
+    report!("{}=== Translation Network Report ==={}", LIME, RESET);
+    report!(
+        "{}Number of translation networks: {}{}",
+        LIME,
+        translation_networks.len(),
+        RESET
+    );
+
+    for (id, translation_network) in &translation_networks {
+        report!("{}-----------------------------------------------------------------------------------------------------{}", LIME, RESET);
+        report!("{}--- Network [{}] ---{}", LIME, id.to_string(), RESET);
+        report!(
+            "{}  left lineage: {}{}",
+            LIME,
+            translation_network.left_lineage.to_string(),
+            RESET
+        );
+        report!(
+            "{}  right lineage: {}{}",
+            LIME,
+            translation_network.right_lineage.to_string(),
+            RESET
+        );
+        report!(
+            "{}  prompts: {} count{}",
+            LIME,
+            translation_network.metadata.prompts.len(),
+            RESET
+        );
+
+        for (prompt_idx, prompt) in translation_network.metadata.prompts.iter().enumerate() {
+            report!(
+                "{}    [Prompt {}] {:?}{}",
+                LIME,
+                prompt_idx + 1,
+                prompt.to_string(),
+                RESET
+            );
+        }
+    }
+
+    report!("");
+    report!("{}=== End Translation Network Report ==={}", LIME, RESET);
 
     Ok(())
 }
