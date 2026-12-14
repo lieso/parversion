@@ -118,7 +118,25 @@ async fn generate_translation_node<P: Provider, R: Reasoner>(
         }
     }
 
-    unimplemented!()
+    let (translation_node, metadata) = reasoner
+        .translation_node(
+            Arc::clone(&translation_context),
+            Arc::clone(&translation_network),
+            Arc::clone(&basis_node),
+        )
+        .await?;
+
+    stage_context.record_events("Node translation", metadata.tokens.into(), metadata.cost);
+
+    provider
+        .save_translation_node(
+            Arc::clone(&translation_network),
+            Arc::clone(&basis_node),
+            translation_node.clone()
+        )
+        .await?;
+
+    Ok(translation_node)
 }
 
 pub async fn generate_basis_nodes<P: Provider, R: Reasoner>(
