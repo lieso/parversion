@@ -79,8 +79,6 @@ pub async fn translate<P: Provider, R: Reasoner>(
         report_translation_networks(Arc::clone(&translation_context)).await?;
     }
 
-    unimplemented!();
-
     let start = Instant::now();
     let stage = execution_context.enter_stage("Node translation");
 
@@ -112,6 +110,8 @@ pub async fn translate<P: Provider, R: Reasoner>(
     }
 
     stage.finish();
+
+    unimplemented!();
 
     let start = Instant::now();
     let stage = execution_context.enter_stage("Building translated graph");

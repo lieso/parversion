@@ -69,10 +69,10 @@ impl SqliteProvider {
                  PRIMARY KEY (left_network, right_network)
              );
              CREATE TABLE IF NOT EXISTS translation_nodes (
-                 left_lineage       TEXT NOT NULL,
-                 right_lineage      TEXT NOT NULL,
-                 data               TEXT NOT NULL,
-                 PRIMARY KEY (left_lineage, right_lineage)
+                 translation_network    TEXT NOT NULL,
+                 basis_node             TEXT NOT NULL,
+                 data                   TEXT NOT NULL,
+                 PRIMARY KEY (translation_network, basis_node)
              );
              CREATE TABLE IF NOT EXISTS translation_networks (
                  left_lineage       TEXT NOT NULL,
@@ -592,22 +592,24 @@ impl Provider for SqliteProvider {
         .map_err(|_| Errors::UnexpectedError("Database operation failed".to_string()))?
     }
 
-    // Warning: lookup is not symmetric. Which lineage is 'left' or 'right' needs to be consistent
-    // across retrieval and persistence
-    async fn get_translation_nodes_by_lineages(
+    async fn get_translation_node(
         &self,
-        left_lineage: &Lineage,
-        right_lineage: &Lineage,
-    ) -> Result<Option<Vec<TranslationNode>>, Errors> {
+        translation_network: Arc<TranslationNetwork>,
+        basis_node: Arc<BasisNode>
+    ) -> Result<Option<TranslationNode>, Errors> {
         let conn = self.connection.clone();
-        let left_key = left_lineage.to_string();
-        let right_key = right_lineage.to_string();
+        let translation_network_key = format!(
+            "{}_{}",
+            translation_network.left_lineage.to_string(),
+            translation_network.right_lineage.to_string(),
+        );
+        let basis_node_key = basis_node.lineage.to_string();
 
         task::spawn_blocking(move || {
             let conn = conn.lock().map_err(|_| lock_err())?;
             match conn.query_row(
-                "SELECT data FROM translation_nodes WHERE left_lineage = ?1 AND right_lineage = ?2",
-                params![left_key, right_key],
+                "SELECT data FROM translation_nodes WHERE translation_network = ?1 AND basis_node = ?2",
+                params![translation_network_key, basis_node_key],
                 |row| row.get::<_, String>(0),
             ) {
                 Ok(data) => deserialize(data).map(Some),
@@ -619,22 +621,26 @@ impl Provider for SqliteProvider {
         .map_err(|_| Errors::UnexpectedError("Database operation failed".to_string()))?
     }
 
-    async fn save_translation_nodes(
+    async fn save_translation_node(
         &self,
-        left_lineage: &Lineage,
-        right_lineage: &Lineage,
-        translation_nodes: Vec<TranslationNode>,
+        translation_network: Arc<TranslationNetwork>,
+        basis_node: Arc<BasisNode>,
+        translation_node: TranslationNode,
     ) -> Result<(), Errors> {
         let conn = self.connection.clone();
-        let left_key = left_lineage.to_string();
-        let right_key = right_lineage.to_string();
-        let data = serialize(&translation_nodes)?;
+        let translation_network_key = format!(
+            "{}_{}",
+            translation_network.left_lineage.to_string(),
+            translation_network.right_lineage.to_string(),
+        );
+        let basis_node_key = basis_node.lineage.to_string();
+        let data = serialize(&translation_node)?;
 
         task::spawn_blocking(move || {
             let conn = conn.lock().map_err(|_| lock_err())?;
             conn.execute(
-                "INSERT OR REPLACE INTO translation_nodes (left_lineage, right_lineage, data) VALUES (?1, ?2, ?3)",
-                params![left_key, right_key, data],
+                "INSERT OR REPLACE INTO translation_nodes (translation_network, basis_node, data) VALUES (?1, ?2, ?3)",
+                params![translation_network_key, basis_node_key, data],
             )
             .map_err(db_err)?;
 

@@ -107,16 +107,16 @@ pub trait Provider: Send + Sync + Sized + 'static {
         right: Arc<BasisNetwork>,
         network_relationship: NetworkRelationship,
     ) -> Result<(), Errors>;
-    async fn get_translation_nodes_by_lineages(
+    async fn get_translation_node(
         &self,
-        left: &Lineage,
-        right: &Lineage,
-    ) -> Result<Option<Vec<TranslationNode>>, Errors>;
-    async fn save_translation_nodes(
+        translation_network: Arc<TranslationNetwork>,
+        basis_node: Arc<BasisNode>
+    ) -> Result<Option<TranslationNode>, Errors>;
+    async fn save_translation_node(
         &self,
-        left: &Lineage,
-        right: &Lineage,
-        translation_nodes: Vec<TranslationNode>,
+        translation_network: Arc<TranslationNetwork>,
+        basis_node: Arc<BasisNode>,
+        translation_node: TranslationNode,
     ) -> Result<(), Errors>;
     async fn get_translation_network(
         &self,
@@ -274,19 +274,19 @@ impl Provider for VoidProvider {
         Ok(())
     }
 
-    async fn get_translation_nodes_by_lineages(
+    async fn get_translation_node(
         &self,
-        _left_lineage: &Lineage,
-        _right_lineage: &Lineage,
-    ) -> Result<Option<Vec<TranslationNode>>, Errors> {
+        _translation_network: Arc<TranslationNetwork>,
+        _basis_node: Arc<BasisNode>
+    ) -> Result<Option<TranslationNode>, Errors> {
         Ok(None)
     }
 
-    async fn save_translation_nodes(
+    async fn save_translation_node(
         &self,
-        _left: &Lineage,
-        _right: &Lineage,
-        _translation_nodes: Vec<TranslationNode>,
+        translation_network: Arc<TranslationNetwork>,
+        basis_node: Arc<BasisNode>,
+        translation_node: TranslationNode,
     ) -> Result<(), Errors> {
         Ok(())
     }

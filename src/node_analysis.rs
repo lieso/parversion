@@ -5,6 +5,7 @@ use tokio::task;
 
 use crate::basis_group::BasisGroup;
 use crate::basis_node::BasisNode;
+use crate::basis_network::BasisNetwork;
 use crate::context::Context;
 use crate::group_analysis::resolve_context_groups;
 use crate::normal_context::NormalContext;
@@ -12,6 +13,7 @@ use crate::normalization_context::NormalizationContext;
 use crate::prelude::*;
 use crate::provider::Provider;
 use crate::translation_node::TranslationNode;
+use crate::translation_network::TranslationNetwork;
 
 pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
     provider: Arc<P>,
@@ -29,139 +31,94 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
 > {
     log::trace!("In generate_translation_nodes");
 
-    let left = group_by_acyclic_lineage(read_lock!(translation_context).source.clone())?;
-    let right = group_by_acyclic_lineage(read_lock!(translation_context).target.clone())?;
+    let translation_networks: Vec<Arc<TranslationNetwork>> = {
+        let lock = read_lock!(translation_context);
 
-    let cartesian_product: Vec<(
-        (AcyclicLineage, Vec<Arc<NormalContext>>),
-        (AcyclicLineage, Vec<Arc<NormalContext>>),
-    )> = left
-        .iter()
-        .flat_map(|(left_lineage, left_contexts)| {
-            right.iter().map(move |(right_lineage, right_contexts)| {
-                (
-                    (left_lineage.clone(), left_contexts.clone()),
-                    (right_lineage.clone(), right_contexts.clone()),
+        lock.translation_networks
+            .as_ref()
+            .ok_or_else(|| {
+                Errors::DeficientTranslationContextError(
+                    "Translation networks not provided in translation context".to_string()
                 )
-            })
-        })
-        .collect();
-
-    log::info!("cartesian product length: {}", cartesian_product.len());
+            })?
+            .values()
+            .cloned()
+            .collect()
+    };
 
     let mut handles = Vec::new();
 
-    for ((left_acyclic_lineage, left_contexts), (right_acyclic_lineage, right_contexts)) in
-        cartesian_product
-    {
-        let cloned_provider = Arc::clone(&provider);
-        let cloned_reasoner = Arc::clone(&reasoner);
-        let cloned_translation_context = Arc::clone(&translation_context);
-        let cloned_stage_context = stage_context.clone();
-        let cloned_options = options.clone();
+    for translation_network in translation_networks {
+        let basis_network: Arc<BasisNetwork> = {
+            let lock = read_lock!(translation_context);
+            lock.source
+                .iter()
+                .find_map(|normalization_context| {
+                    let inner = read_lock!(normalization_context);
+                    inner
+                        .basis_networks
+                        .as_ref()?
+                        .values()
+                        .find(|bn| bn.lineage == translation_network.left_lineage)
+                        .cloned()
+                })
+                .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                    "Could not find a basis network for the translation network's left lineage".to_string()
+                ))?
+        };
 
-        let handle = task::spawn(async move {
-            let translation_nodes = generate_acyclic_translation_node(
-                cloned_provider,
-                cloned_reasoner,
-                cloned_translation_context,
-                left_acyclic_lineage,
-                left_contexts,
-                right_acyclic_lineage,
-                right_contexts,
-                &cloned_options,
-                &cloned_stage_context,
-            )
-            .await?;
+        for basis_node in basis_network.basis_nodes.clone() {
+            let cloned_provider = Arc::clone(&provider);
+            let cloned_reasoner = Arc::clone(&reasoner);
+            let cloned_translation_context = Arc::clone(&translation_context);
+            let cloned_stage_context = stage_context.clone();
+            let cloned_options = options.clone();
+            let cloned_translation_network = translation_network.clone();
 
-            Ok(translation_nodes)
-        });
+            let handle = task::spawn(async move {
+                generate_translation_node(
+                    cloned_provider,
+                    cloned_reasoner,
+                    cloned_translation_context,
+                    cloned_translation_network,
+                    basis_node,
+                    &cloned_options,
+                    &cloned_stage_context
+                )
+                .await
+            });
 
-        handles.push(handle);
-    }
-
-    let results: Vec<Arc<TranslationNode>> = try_join_all(handles)
-        .await?
-        .into_iter()
-        .collect::<Result<Vec<Vec<TranslationNode>>, Errors>>()?
-        .into_iter()
-        .flatten()
-        .map(Arc::new)
-        .collect();
-
-    let hashmap: HashMap<TranslationNodeID, Arc<TranslationNode>> = results
-        .into_iter()
-        .map(|translation_node| (translation_node.id.clone(), translation_node))
-        .collect();
-
-    let lookup: HashMap<Lineage, Arc<TranslationNode>> = hashmap
-        .values()
-        .flat_map(|translation_node| {
-            vec![
-                (
-                    translation_node.left_lineage.clone(),
-                    Arc::clone(translation_node),
-                ),
-                (
-                    translation_node.right_lineage.clone(),
-                    Arc::clone(translation_node),
-                ),
-            ]
-        })
-        .collect();
-
-    Ok((hashmap, lookup, right))
-}
-
-async fn generate_acyclic_translation_node<P: Provider, R: Reasoner>(
-    provider: Arc<P>,
-    reasoner: Arc<R>,
-    translation_context: Arc<RwLock<TranslationContext>>,
-    left_acyclic_lineage: AcyclicLineage,
-    left_contexts: Vec<Arc<NormalContext>>,
-    right_acyclic_lineage: AcyclicLineage,
-    right_contexts: Vec<Arc<NormalContext>>,
-    options: &Options,
-    stage_context: &StageContext,
-) -> Result<Vec<TranslationNode>, Errors> {
-    if !options.regenerate {
-        if let Some(translation_nodes) = provider
-            .get_translation_nodes_by_lineages(&left_acyclic_lineage, &right_acyclic_lineage)
-            .await?
-        {
-            stage_context.record_events("Node translation", 0, 0.0);
-            return Ok(translation_nodes);
+            handles.push(handle);
         }
     }
 
-    let (maybe_translation_node, metadata) = reasoner
-        .translation_node(
-            Arc::clone(&translation_context),
-            left_acyclic_lineage.clone(),
-            left_contexts,
-            right_acyclic_lineage.clone(),
-            right_contexts,
-        )
-        .await?;
+    let results = try_join_all(handles).await?;
 
-    stage_context.record_events("Node translation", metadata.tokens.into(), metadata.cost);
+    unimplemented!()
+}
 
-    let translation_nodes: Vec<TranslationNode> =
-        if let Some(translation_node) = maybe_translation_node {
-            vec![translation_node.clone()]
-        } else {
-            Vec::new()
-        };
+async fn generate_translation_node<P: Provider, R: Reasoner>(
+    provider: Arc<P>,
+    reasoner: Arc<R>,
+    translation_context: Arc<RwLock<TranslationContext>>,
+    translation_network: Arc<TranslationNetwork>,
+    basis_node: Arc<BasisNode>,
+    options: &Options,
+    stage_context: &StageContext,
+) -> Result<TranslationNode, Errors> {
+    log::trace!("In generate_translation_node");
 
-    provider
-        .save_translation_nodes(
-            &left_acyclic_lineage,
-            &right_acyclic_lineage,
-            translation_nodes.clone(),
-        )
-        .await?;
+    if !options.regenerate {
+        if let Some(translation_node) = provider
+            .get_translation_node(Arc::clone(&translation_network), Arc::clone(&basis_node))
+            .await?
+        {
+            stage_context.record_events("Node translation", 0, 0.0);
+            return Ok(translation_node);
+        }
+    }
 
-    Ok(translation_nodes)
+    unimplemented!()
 }
 
 pub async fn generate_basis_nodes<P: Provider, R: Reasoner>(
