@@ -67,6 +67,28 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
                 ))?
         };
 
+
+        let Some(target_network) = ({
+            let lock = read_lock!(translation_context);
+            lock.target
+                .iter()
+                .find_map(|normalization_context| {
+                    let inner = read_lock!(normalization_context);
+                    inner
+                        .basis_networks
+                        .as_ref()?
+                        .values()
+                        .find(|bn| bn.lineage == translation_network.right_lineage)
+                        .cloned()
+                })
+        }) else {
+            // TODO: this code path implies an entire network, probably and enumeration network, matches a basis node on
+            // the target document. Have no general theory for what to do about such translations. Going to concatenate
+            // node values for now.
+            log::info!("Encountered a translation network going from a basis network (LEFT) to a basis node (RIGHT)");
+            continue;
+        };
+
         for basis_node in basis_network.basis_nodes.clone() {
             let cloned_provider = Arc::clone(&provider);
             let cloned_reasoner = Arc::clone(&reasoner);

@@ -22,6 +22,66 @@ pub struct Context {
 }
 
 impl Context {
+    pub fn generate_context_string_translation_node(
+        &self,
+        normalization_context: Arc<RwLock<NormalizationContext>>,
+    ) -> Result<String, Errors> {
+        let basis_node: Arc<BasisNode> = {
+            let lock = read_lock!(normalization_context);
+            lock.context_basis_node
+                .as_ref()
+                .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                    "Context to basis node mapping not provided in normalization context".to_string(),
+                ))?
+                .get(&self.id)
+                .cloned()
+                .ok_or_else(|| Errors::UnexpectedError(
+                    "Expected context to have a basis node".to_string()
+                ))?
+        };
+        let meta_context = {
+            let lock = read_lock!(normalization_context);
+            lock.meta_context
+                .as_ref()
+                .ok_or_else(|| {
+                    Errors::DeficientNormalizationContextError(
+                        "Meta context not provided in normalization context".to_string(),
+                    )
+                })?
+                .clone()
+        };
+
+        let spatial_context: String =
+            self.generate_spatial_context(Arc::clone(&normalization_context))?;
+        let positional_context: String = self.generate_positional_context(&meta_context)?;
+
+        let mut transformed_context = String::new();
+
+        for transformation in &basis_node.transformations {
+            let transformed = transformation.transform(self.data_node.clone())?;
+
+            for value in transformed.fields.get(&transformation.image) {
+                let truncated = value.truncate();
+                transformed_context
+                    .push_str(&format!("{} => {}\n", transformation.image, truncated));
+            }
+        }
+
+        let result = format!(
+r##"
+[SPATIAL CONTEXT]
+{}
+
+[POSITIONAL CONTEXT]
+{}
+
+[EXTRACTED DATA]
+{}
+"##, spatial_context, positional_context, transformed_context);
+
+        Ok(result)
+    }
+
     pub fn generate_context_string_traversal(
         self: &Arc<Self>,
         normalization_context: Arc<RwLock<NormalizationContext>>,

@@ -11,19 +11,12 @@ use crate::transformation::Transformation;
 use crate::translation_node::TranslationNode;
 use crate::translation_network::TranslationNetwork;
 use crate::basis_node::BasisNode;
-
-#[derive(Deserialize, JsonSchema)]
-pub struct TranslationNodeResponseItem {
-    /// The field from LEFT that matches right_field
-    pub left_field: String,
-    /// The field from RIGHT that matches left_field
-    pub right_field: String,
-}
+use crate::basis_network::BasisNetwork;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct TranslationNodeResponse {
-    /// Matches from LEFT to RIGHT
-    pub matches: Vec<TranslationNodeResponseItem>,
+    /// Potential field match in RIGHT
+    pub right_field: Option<String>,
 }
 
 pub async fn translation_node<R: Reasoner>(
@@ -155,5 +148,109 @@ fn get_user_prompt(
     translation_network: Arc<TranslationNetwork>,
     basis_node: Arc<BasisNode>
 ) -> Result<String, Errors> {
-    unimplemented!()
+    let target_network: Arc<BasisNetwork> = {
+        let lock = read_lock!(translation_context);
+        lock.target
+            .iter()
+            .find_map(|normalization_context| {
+                let inner = read_lock!(normalization_context);
+                inner
+                    .basis_networks
+                    .as_ref()?
+                    .values()
+                    .find(|bn| bn.lineage == translation_network.right_lineage)
+                    .cloned()
+            })
+            .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                "Expected a target basis network for node translation".to_string()
+            ))?
+    };
+
+    let left_contexts: Vec<(Arc<RwLock<NormalizationContext>>, Arc<Context>)> = {
+        let lock = read_lock!(translation_context);
+        lock.source
+            .iter()
+            .find_map(|normalization_context| {
+                let inner = read_lock!(normalization_context);
+                inner.basis_node_contexts
+                    .as_ref()?
+                    .get(&basis_node.id)
+                    .cloned()
+                    .as_ref()
+                    .map(|ctxs| ctxs
+                        .iter()
+                        .take(inner.context_sample_size)
+                        .cloned()
+                        .map(|context| (Arc::clone(normalization_context), Arc::clone(&context)))
+                        .collect()
+                    )
+            })
+            .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                "Could not find basis node contexts".to_string()
+            ))?
+    };
+
+    let right_contexts: Vec<(Arc<RwLock<NormalizationContext>>, Arc<Context>)> = target_network
+        .basis_nodes
+        .iter()
+        .map(|bn| {
+            let lock = read_lock!(translation_context);
+            lock.target
+                .iter()
+                .find_map(|normalization_context| {
+                    let inner = read_lock!(normalization_context);
+                    inner.basis_node_contexts
+                        .as_ref()?
+                        .get(&bn.id)
+                        .cloned()
+                        .as_ref()
+                        .map(|ctxs| ctxs
+                            .iter()
+                            .take(inner.context_sample_size)
+                            .cloned()
+                            .map(|context| (Arc::clone(normalization_context), Arc::clone(&context)))
+                            .collect()
+                        )
+                })
+                .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                    "Could not find basis node contexts".to_string()
+                ))
+        })
+        .collect::<Result<Vec<Vec<_>>, Errors>>()?
+        .into_iter()
+        .flatten()
+        .collect();
+
+    let left = left_contexts.into_iter().try_fold(String::new(), |acc, (normalization_context, context)| {
+        let context_string = context.generate_context_string_translation_node(
+            Arc::clone(&normalization_context)
+        )?;
+
+        Ok::<String, Errors>(if acc.is_empty() {
+            context_string
+        } else {
+            format!("{}\n\n---SNIPPET SEPARATOR---\n\n{}", acc, context_string)
+        })
+    })?;
+
+    let right = right_contexts.into_iter().try_fold(String::new(), |acc, (normalization_context, context)| {
+        let context_string = context.generate_context_string_translation_node(
+            Arc::clone(&normalization_context)
+        )?;
+
+        Ok::<String, Errors>(if acc.is_empty() {
+            context_string
+        } else {
+            format!("{}\n\n---SNIPPET SEPARATOR---\n\n{}", acc, context_string)
+        })
+    })?;
+
+
+    Ok(format!(r##"
+[LEFT]
+{}
+
+[RIGHT]
+{}
+    "##, left, right))
 }
