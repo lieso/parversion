@@ -409,6 +409,12 @@ pub async fn report_basis_networks(
             RESET
         );
         report!(
+            "{}--- Lineage [{}] ---{}",
+            CYAN,
+            network.lineage.to_string(),
+            RESET
+        );
+        report!(
             "{}  basis nodes: {}{}",
             CYAN,
             network.basis_nodes.len(),
@@ -422,6 +428,17 @@ pub async fn report_basis_networks(
         );
         report!("{}  shape: {:?}{}", CYAN, network.shape, RESET);
         report!("{}-----------------------------------------------------------------------------------------------------{}", CYAN, RESET);
+
+        report!("{}  basis node lineages:{}", CYAN, RESET);
+        for basis_node in &network.basis_nodes {
+            report!(
+                "{}    [{}] {}{}",
+                CYAN,
+                basis_node.id.to_string(),
+                basis_node.lineage.to_string(),
+                RESET
+            );
+        }
 
         for (t_idx, traversal) in network.traversals.iter().enumerate() {
             report!(

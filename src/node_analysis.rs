@@ -82,7 +82,7 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
                         .cloned()
                 })
         }) else {
-            // TODO: this code path implies an entire network, probably and enumeration network, matches a basis node on
+            // TODO: this code path implies an entire network, probably an enumeration network, matches a basis node on
             // the target document. Have no general theory for what to do about such translations. Going to concatenate
             // node values for now.
             log::info!("Encountered a translation network going from a basis network (LEFT) to a basis node (RIGHT)");
