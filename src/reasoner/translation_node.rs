@@ -37,7 +37,7 @@ pub async fn translation_node<R: Reasoner>(
     let user_prompt = get_user_prompt(
         Arc::clone(&translation_context),
         translation_network,
-        basis_node,
+        Arc::clone(&basis_node),
     )?;
     let system_prompt = get_system_prompt(reasoner).await?;
 

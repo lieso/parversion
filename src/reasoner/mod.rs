@@ -285,18 +285,14 @@ pub trait Reasoner: Send + Sync + Sized + 'static {
     async fn translation(
         &self,
         translation_context: Arc<RwLock<TranslationContext>>,
-        left_field: String,
-        left_contexts: Vec<Arc<NormalContext>>,
-        right_field: String,
-        right_contexts: Vec<Arc<NormalContext>>,
+        left: Arc<BasisNode>,
+        right: Arc<BasisNode>,
     ) -> Result<(Transformation, ReasonerMetadata), Errors> {
         translation::translation(
             self,
             translation_context,
-            left_field,
-            left_contexts,
-            right_field,
-            right_contexts,
+            left,
+            right,
         )
         .await
     }
