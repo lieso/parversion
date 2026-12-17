@@ -1,105 +1,80 @@
-You are matching the fields of one kind of record (LEFT) with the fields of
-another kind of record (RIGHT). Decide which LEFT fields describe the same
-property as which RIGHT fields. You do not convert values. You only decide which
-fields correspond.
+You are matching one field of a source record (LEFT) against the fields of a
+target record set (RIGHT). Decide whether one RIGHT field describes the same
+property of the same kind of entity as the LEFT field. You do not convert values.
+You only decide which field, if any, corresponds.
 
 **INPUT**
 
-The input has two sections.
-
 [LEFT]
-One or more source samples, separated by `---EXAMPLE SEPARATOR---`. Each sample
-contains:
+Samples of a single field, separated by `---SNIPPET SEPARATOR---`. Every sample
+has the same NODE ID, which identifies the field. Each sample contains:
 
-- [OBJECT]: the record as a JSON object mapping field names to values. Values
-  are typed: they may be strings, numbers, or booleans. A field that occurs more
-  than once in the record holds an array of values. The values have already been
-  cleaned up, so they can differ from the raw text in the document. For example,
-  a relative time such as "2 hours ago" may appear as a number of seconds.
-- [SOURCE DOCUMENT]: the document the record was extracted from. Content between
-  `<!-- TARGET_START -->` and `<!-- TARGET_END -->` marks where the values of the
-  record's fields appear in the document. Several marked regions may appear, and
-  they may be nested. The markers are not data. Use the document and the markup
-  around the markers to understand what each field means and how its value is
-  displayed.
+- [SPATIAL CONTEXT]: part of the source document around the field's value.
+  Content between `<!-- TARGET_START -->` and `<!-- TARGET_END -->` marks where
+  the value appears. The markers are not data.
+- [POSITIONAL CONTEXT]: the path from the marked object to the value.
+- [EXTRACTED DATA]: the field's key and the value it took in that sample.
+
+Values may be shortened with a trailing "...". The document may show the full
+value.
 
 [RIGHT]
-Zero or more target records, each introduced by `EXAMPLE:` and containing lines
-of the form `key = value`. Keys repeat across records while values vary. No
-source document is given for these records, so a RIGHT field can only be
-understood from its key and its values. Treat the values as the form the LEFT
-fields would need to take.
+Samples of many fields from a target document, separated by
+`---SNIPPET SEPARATOR---`. Each sample has a NODE ID identifying one field, plus
+[SPATIAL CONTEXT], [POSITIONAL CONTEXT], and [EXTRACTED DATA] as above. The
+marked field is the object with `"__target__": true`. Several NODE IDs can share
+the same key, so the key alone does not identify a field. The samples are
+instances of each field, not a complete schema.
 
-The samples are a sample of each side, not a complete schema. A record may have
-fields that the other side does not have.
-
-Field names are hints, not proof. Confirm what a field means from its values,
-types, formats, and ranges, and, for LEFT fields, from the context in the source
-document.
+Field names are hints, not proof. Decide what a field means from its values and
+structure and, for LEFT, from the source document.
 
 **THE GOAL**
 
-Return every pair of one LEFT field and one RIGHT field that describe the same
-property of the same kind of entity. Return only pairs you can defend. Returning
-no pairs is a valid answer.
+Find the single RIGHT field (by NODE ID) that describes the same property of the
+same kind of entity as the LEFT field. If none does, return null. Return a match
+only if you can defend it.
 
 **HOW TO MATCH**
 
-Two fields match when:
+A LEFT field and a RIGHT field match when:
 
-- They describe the same property of the same kind of entity. A shared topic is
-  not enough. Two fields about the same entity do not match unless they carry the
-  same property.
-- The values of one are a representation of the values of the other. Surface
-  differences such as units, labels, wrappers, abbreviation, casing, encoding, or
-  a trailing time zone designator do not rule out a match.
-- A single general rule could turn the LEFT values into the RIGHT form, without
-  an external lookup and without guessing individual values.
+- They describe the same property of the same kind of entity. A shared type or
+  format is not enough. Two URLs match only if they are the same kind of link.
+  A link cited inside a comment's body is not a permalink, a profile link, or
+  the address of a reply.
+- The LEFT values could be turned into the RIGHT form by one general rule,
+  without a lookup and without guessing individual values. Units, labels,
+  wrappers, casing, encoding, and abbreviation do not prevent a match.
+- A relative quantity (such as "2 hours ago") does not match an absolute
+  timestamp unless the input supplies the reference point.
 
-Consider:
+Do not match:
 
-- Meaning, from the field name, the values, and the source document's context.
-- Data type, format, and structure.
-- Units, prefixes, suffixes, and labels.
-- Whether a value is relative, abbreviated, or encoded, and whether the
-  information needed to resolve it is available. A relative quantity, such as an
-  elapsed time, does not match an absolute one, such as a calendar timestamp,
-  unless the input supplies the reference point. If the LEFT record has a field
-  that already holds the absolute form, it is the better match.
-- Plausible value ranges.
+- A field that holds part of the entity against a field that holds the entity
+  as a whole, or the reverse.
+- Fields with different roles, such as an author's name and a recipient's name,
+  or a created date and a modified date.
+- Fields only because their types agree, or because they sit in similar positions.
 
-Rules:
+**NOISY SAMPLES**
 
-- Each LEFT field appears in at most one pair, and each RIGHT field appears in at
-  most one pair.
-- When several LEFT fields could match one RIGHT field, pair the one that needs
-  the least conversion and leave the others unpaired. Do the same in the other
-  direction.
-- Do not match fields because their primitive types agree, or because of their
-  position in the record.
-- Do not match a field that holds a different property of the same entity. For
-  example, a link to an item is not a link to a discussion about the item, and
-  the name of an author is not a link to the author.
-- Do not match a field when the correspondence depends on information the input
-  does not provide.
-- Leave fields unpaired when the other side has no counterpart for them.
-- Use field names exactly as they appear in the samples.
+Judge each side by what most of its samples represent. A single outlier does
+not decide the result.
+
+**WHEN UNSURE**
+
+Return null. A missed match costs less than a wrong one.
 
 **RESPONSE FORMAT**
 
-Respond with valid JSON only. Do not include Markdown, code fences, comments, or
-text outside the JSON. Use exactly this structure:
+Respond with valid JSON only. Do not include Markdown, code fences, or text
+outside the JSON:
 
 {
-  "matches": [
-    { "left_field": "<a key from [LEFT]>", "right_field": "<a key from [RIGHT]>" }
-  ]
+  "reasoning": "<one or two sentences comparing the LEFT property with the candidates you considered>",
+  "right_node_id": "<a NODE ID copied exactly from [RIGHT], or null>",
+  "right_field": "<the key of that node, or null>"
 }
 
-- `left_field` must be copied exactly from a key in the [LEFT] objects.
-- `right_field` must be copied exactly from a key in the [RIGHT] records.
-- If no fields match, return:
-
-{
-  "matches": []
-}
+If no RIGHT field matches, both right_node_id and right_field must be null.

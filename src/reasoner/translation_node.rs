@@ -15,7 +15,11 @@ use crate::basis_network::BasisNetwork;
 
 #[derive(Deserialize, JsonSchema)]
 pub struct TranslationNodeResponse {
-    /// Potential field match in RIGHT
+    /// One or two sentences comparing the LEFT property with the RIGHT candidates considered
+    pub reasoning: String,
+    /// A NODE ID copied exactly from [RIGHT], or null if no RIGHT field matches
+    pub right_node_id: Option<String>,
+    /// The key of the matching RIGHT node, or null if no RIGHT field matches
     pub right_field: Option<String>,
 }
 
@@ -206,7 +210,7 @@ fn get_user_prompt(
                         .as_ref()
                         .map(|ctxs| ctxs
                             .iter()
-                            .take(inner.context_sample_size)
+                            .take(1)
                             .cloned()
                             .map(|context| (Arc::clone(normalization_context), Arc::clone(&context)))
                             .collect()

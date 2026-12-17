@@ -69,6 +69,9 @@ impl Context {
 
         let result = format!(
 r##"
+[NODE ID]
+{}
+
 [SPATIAL CONTEXT]
 {}
 
@@ -77,7 +80,7 @@ r##"
 
 [EXTRACTED DATA]
 {}
-"##, spatial_context, positional_context, transformed_context);
+"##, basis_node.id.to_string(), spatial_context, positional_context, transformed_context);
 
         Ok(result)
     }
