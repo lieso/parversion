@@ -5,7 +5,7 @@ use tokio::task;
 
 use crate::basis_group::BasisGroup;
 use crate::basis_node::BasisNode;
-use crate::basis_network::BasisNetwork;
+use crate::basis_network::{NetworkShape, BasisNetwork};
 use crate::context::Context;
 use crate::group_analysis::resolve_context_groups;
 use crate::normal_context::NormalContext;
@@ -68,6 +68,23 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
         };
 
 
+
+
+
+
+        if basis_network.shape == NetworkShape::Enumeration {
+
+            // TODO: Seeing networks translate to both a basis node on the target network
+            // and a basis network.
+            // best fit network ?
+            // ensure networks are not translatable if entire network maps to one node ?
+
+            continue;
+        }
+
+
+
+
         let Some(target_network) = ({
             let lock = read_lock!(translation_context);
             lock.target
@@ -88,6 +105,14 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
             log::info!("Encountered a translation network going from a basis network (LEFT) to a basis node (RIGHT)");
             continue;
         };
+
+
+
+
+
+
+
+
 
         for basis_node in basis_network.basis_nodes.clone() {
             let cloned_provider = Arc::clone(&provider);
