@@ -87,62 +87,50 @@ pub async fn translation_node<R: Reasoner>(
         return Ok((None, reasoner_metadata));
     };
 
-    unimplemented!()
+    let right_node_id = ID::from_str(&right_node_id);
 
+    let target_basis_node: Arc<BasisNode> = {
+        let lock = read_lock!(translation_context);
+        lock.target
+            .iter()
+            .find_map(|normalization_context| {
+                let inner = read_lock!(normalization_context);
+                inner
+                    .basis_nodes
+                    .as_ref()?
+                    .get(&right_node_id)
+                    .cloned()
+            })
+            // TODO:
+            .ok_or_else(|| Errors::UnexpectedError(
+                "Bad LLM response".to_string()
+            ))?
+    };
 
+    let (transformation, metadata) = reasoner.translation(
+        Arc::clone(&translation_context),
+        Arc::clone(&basis_node),
+        Arc::clone(&target_basis_node),
+    ).await?;
 
-    //let mut futures = Vec::new();
+    total_tokens += metadata.tokens;
+    total_cost += metadata.cost;
+    total_prompts.extend(metadata.prompts);
 
-    //for response_match in result.matches {
-    //    let cloned_translation_context = Arc::clone(&translation_context);
-    //    let cloned_left_contexts = left_contexts.clone();
-    //    let cloned_right_contexts = right_contexts.clone();
+    let translation_node = TranslationNode {
+        id: ID::new(),
+        left_lineage: basis_node.lineage.clone(),
+        right_lineage: target_basis_node.lineage.clone(),
+        transformations: vec![transformation]
+    };
 
-    //    futures.push(async move {
-    //        reasoner
-    //            .translation(
-    //                cloned_translation_context,
-    //                response_match.left_field,
-    //                cloned_left_contexts,
-    //                response_match.right_field,
-    //                cloned_right_contexts,
-    //            )
-    //            .await
-    //    });
-    //}
+    let reasoner_metadata = ReasonerMetadata {
+        tokens: total_tokens,
+        prompts: total_prompts,
+        cost: total_cost,
+    };
 
-    //let results = try_join_all(futures).await?;
-
-    //let mut transformations: Vec<Transformation> = Vec::new();
-
-    //for result in results {
-    //    let (transformation, metadata) = result;
-
-    //    total_tokens += metadata.tokens;
-    //    total_cost += metadata.cost;
-    //    total_prompts.extend(metadata.prompts);
-
-    //    transformations.push(transformation);
-    //}
-
-    //let reasoner_metadata = ReasonerMetadata {
-    //    tokens: total_tokens,
-    //    prompts: total_prompts,
-    //    cost: total_cost,
-    //};
-
-    //if transformations.is_empty() {
-    //    Ok((None, reasoner_metadata))
-    //} else {
-    //    let translation_node = TranslationNode {
-    //        id: ID::new(),
-    //        left_lineage: left_lineage.clone(),
-    //        right_lineage: right_lineage.clone(),
-    //        transformations,
-    //    };
-
-    //    Ok((Some(translation_node), reasoner_metadata))
-    //}
+    Ok((Some(translation_node), reasoner_metadata))
 }
 
 async fn get_system_prompt<R: Reasoner>(reasoner: &R) -> Result<String, Errors> {
