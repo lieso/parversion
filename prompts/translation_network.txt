@@ -33,51 +33,87 @@ meaningful order.
 
 **HOW TO DECIDE:**
 
-Work in this order.
+Work through the following steps in order. Do not skip any step.
 
-1. Describe LEFT on its own. In one sentence, say what one instance of LEFT
+1. Before comparing the two sides, list any samples on either side that appear
+   to be a different entity type than the majority on that side. Note them
+   explicitly in your reasoning. They must not drive your conclusion unless
+   they are the majority.
+
+2. Describe LEFT on its own. In one sentence, say what one instance of LEFT
    represents. Describe the concept, not the keys. Do not look at RIGHT while
    doing this. Put this in left_entity.
-2. Describe RIGHT on its own, in the same way. Put this in right_entity.
-3. Compare the two descriptions, not the key names or values. Put your
-   comparison in reasoning.
-4. Set translatable.
 
-Set **translatable to true** only if the *whole* of LEFT and the *whole* of
-RIGHT denote the same concept, at the same level of granularity. It does not
-matter if the key names differ, if one side has extra fields the other lacks,
-if one side is split across several objects while the other is a single
-string, or if the documents are about different subjects entirely (a comment on
-a news site and a reply on a support forum are both "a user's reply in a
-discussion").
+3. Describe RIGHT on its own, in the same way. Put this in right_entity.
 
-Set **translatable to false** if any of the following hold:
+4. Compare the two descriptions. Explicitly check and state your finding on
+   each of the following points:
+   - Is one a component or single attribute of the other? For example, is LEFT
+     only a text body while RIGHT is a full record containing a text body plus
+     author, timestamp, URL, and score?
+   - Are they the same kind of thing (not, for example, a product versus a
+     review of that product)?
+   - Are they at the same level of granularity, or is one a lone attribute
+     while the other is a full record?
+   - Do they play the same role in their respective documents (for example,
+     author name versus recipient name are different roles)?
+   Put all of this in reasoning.
+
+5. Set translatable based on the rules below.
+
+**WHEN TO SET translatable TO true:**
+
+Set translatable to true only if the *whole* of LEFT and the *whole* of RIGHT
+denote the same concept, at the same level of granularity. The following
+differences do NOT make translatable false:
+
+- Key names differ.
+- One side has extra fields the other lacks.
+- One side is split across several objects while the other is a single string.
+- The documents are about different subjects entirely (a comment on a news site
+  and a reply on a support forum are both "a user's reply in a discussion").
+- The text body of a reply is split into many paragraph objects on one side and
+  held in a single string on the other (same concept, different representation).
+
+If RIGHT contains only fields of one type and all of LEFT can be translated to
+that one field type, set translatable to true.
+
+**WHEN TO SET translatable TO false:**
+
+Set translatable to false if any of the following hold:
 
 - **Part-of is not same-as.** One side is a component of the other. For
   example, if LEFT is a whole comment (author, text, timestamp, link) and RIGHT
   is only the URL of the author's profile, they are not translatable, even
   though LEFT contains an author URL. A shared field name or value is not
   evidence of a match.
-- **Different kind of thing.** For example a product versus a review of that
+
+- **Part-whole field mismatch.** LEFT consists entirely of one field type (for
+  example, only a text body) but RIGHT is a multi-field record containing
+  several different kinds of fields (for example, author name, body text,
+  timestamp, URL, and score). In this case LEFT is a single component of RIGHT,
+  not the same concept as RIGHT. This applies even when LEFT's single field
+  corresponds to one field inside RIGHT. Translating LEFT to RIGHT would mean
+  collapsing all of LEFT into one key-value pair inside a record of mixed
+  values, which is not a valid translation.
+
+- **Different kind of thing.** For example, a product versus a review of that
   product, a person versus a post by that person, a timestamp versus a
   duration.
+
 - **Different role.** Same type but a different function in the document, for
   example an author name versus a recipient name, or a created date versus a
   modified date.
-- **Different level of granularity** where one side is a record and the other
-  is a lone attribute of such a record.
 
-Representation differences are NOT grounds for false. A reply whose body is
-split into many paragraph objects on one side and held in a single string on
-the other is the same concept (the body text of a reply), so translatable is
-true.
+- **Different level of granularity.** One side is a full record and the other
+  is a lone attribute of such a record.
 
 **HANDLING NOISY SAMPLES:**
 
 Samples may include outliers: a snippet that is a fragment (e.g. only a link),
 or that belongs to a different entity type than the others. Judge each side by
-what its samples predominantly represent. Mention any outliers in your
-reasoning, but do not let a single outlier decide the result.
+what its samples predominantly represent. You must note any outliers explicitly
+in your reasoning, but do not let a single outlier decide the result.
 
 **WHEN UNSURE:**
 
@@ -88,5 +124,15 @@ false. A false positive is more costly than a missed match.
 Do not assume a particular domain. Infer meaning from the structure and values
 shown.
 
-Respond with strictly valid JSON matching the provided schema: left_entity,
-right_entity, reasoning, translatable.
+**OUTPUT FORMAT:**
+
+You MUST include all four fields listed below. Omitting any field is an error.
+Respond with strictly valid JSON matching exactly this schema:
+
+{
+  "left_entity":  <string>,   // one-sentence description of what LEFT represents
+  "right_entity": <string>,   // one-sentence description of what RIGHT represents
+  "reasoning":    <string>,   // your outlier notes and per-point comparison from steps 1 and 4
+  "translatable": <boolean>   // true or false
+}
+
