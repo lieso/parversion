@@ -70,7 +70,7 @@ pub async fn translate<P: Provider, R: Reasoner>(
     }
 
     let elapsed = start.elapsed();
-    log::info!("genereate_translation_networks: {:.2?}", elapsed);
+    log::info!("generate_translation_networks: {:.2?}", elapsed);
 
     stage.finish();
 

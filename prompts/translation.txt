@@ -5,33 +5,36 @@ program that converts a RIGHT-form value back into a LEFT value.
 
 **INPUT**
 
-The input has two sections.
+The input has two sections, [LEFT] and [RIGHT]. Each section holds one or more
+samples, separated by `---EXAMPLE SEPARATOR---`. Each sample has three parts:
 
-[LEFT]
-One or more samples of the LEFT field, separated by `---EXAMPLE SEPARATOR---`.
-Each sample has three parts:
-
-- [NAME]: the name of the field.
-- [TYPE]: the data type of the value: `string`, `integer`, `float`, or
-  `boolean`.
-- [VALUE]: one value of the field, written as plain text.
+- [SPATIAL CONTEXT]: a portion of the source document (LEFT) or of the target
+  record (RIGHT) around the field. In LEFT, content between `<!-- TARGET_START -->`
+  and `<!-- TARGET_END -->` marks the region where the value appears. In RIGHT, the
+  object marked `"__target__": true` contains the field. `"_omitted": true` means
+  content was left out. The markers are not data. Display text in the context can
+  differ from the value: it may be relative, such as "20 hours ago", or abbreviated.
+  Use the context only to understand what the field means.
+- [POSITIONAL CONTEXT]: the path from the marked region to the value. This is
+  context only.
+- [EXTRACTED DATA]: the field's name, type, and value. This is the only part that
+  holds the value to convert:
+  - [NAME]: the name of the field.
+  - [TYPE]: the data type of the value: `string`, `integer`, `float`, or
+    `boolean`.
+  - [VALUE]: the value of the field, written as plain text. The value has already
+    been cleaned up, so it is not necessarily the raw text of the document. For
+    example, a link may already be an absolute URL, and a time may already be an
+    integer number of seconds.
 
 The values are a sample, not the complete set. The forward program receives a
-value of the LEFT type.
+value of the LEFT type. The two fields have already been judged to describe the
+same property, so your task is the conversion, not the matching. Names are hints,
+not proof. Confirm what a field means from its values.
 
-[RIGHT]
-One or more samples of the RIGHT field, in the same form as [LEFT]. These show
-the target form: the result of the forward program must have exactly the type
-and format of these values. They are a sample, not the complete set. The inverse
-program receives a value of the RIGHT type.
-
-The two fields have already been judged to describe the same property, so your
-task is the conversion, not the matching. Names are hints, not proof. Confirm
-what a field means from its values.
-
-A LEFT value has already been cleaned up, so it is not necessarily the raw text
-of a document. For example, a time may already be an integer number of seconds,
-and a link may already be an absolute URL.
+[RIGHT] samples are given in the same form as [LEFT]. They show the target form:
+the result of the forward program must have exactly the type and format of these
+values. The inverse program receives a value of the RIGHT type.
 
 **TYPES**
 
@@ -61,7 +64,7 @@ form that could exist.
 
 **STEP 1: DETERMINE THE TARGET FORM**
 
-The target form is whatever the [RIGHT] samples show. Study them for:
+The target form is whatever the [RIGHT] [VALUE] entries show. Study them for:
 
 - Type: the [TYPE] of the RIGHT samples.
 - Format: ISO 8601 dates and times, absolute URLs, casing, separators,
@@ -69,7 +72,8 @@ The target form is whatever the [RIGHT] samples show. Study them for:
 - Unit and scale. If the RIGHT values are in a different unit from the LEFT
   values, convert with a fixed, well-known factor.
 
-Then compare with the [LEFT] samples and decide what, if anything, changes.
+Then compare with the [LEFT] [VALUE] entries and decide what, if anything,
+changes.
 
 Rules:
 
@@ -78,13 +82,20 @@ Rules:
 - Convert only what the LEFT value and the RIGHT form determine. Do not invent
   missing information and do not guess. If the conversion would need data that
   the input does not provide, such as an external lookup, the current time, or
-  a time zone that cannot be inferred from the RIGHT form, do not attempt it.
-  Make the smallest conversion that is justified.
-- Never convert a relative value, such as an elapsed time, into an absolute
-  one. No current time is available.
+  a time zone that cannot be inferred, do not attempt it. Make the smallest
+  conversion that is justified.
+- A time zone may be taken from the RIGHT form only when the LEFT value's source
+  establishes that zone, for example through a Unix epoch in the spatial context
+  that matches the timestamp. Otherwise leave the time as it is.
+- Never convert a relative value, such as "20 hours ago" or an elapsed time, into
+  an absolute one. Use the [VALUE] entry, never the display text in the context.
 - Remove or add representational noise (units, labels, wrappers, a constant
   suffix) only when that produces the RIGHT form.
 - Preserve all the information the field carries.
+- Do not replace the host, the site, or the identifying part of a web address.
+  An address on a different site, or with a different identifier, is a different
+  entity even when the format is the same. A rewrite that places a LEFT
+  identifier into a RIGHT host or path is not a valid conversion.
 - If the LEFT samples already have the type and format of the RIGHT samples, the
   identity program `(lambda (value) value)` is the correct forward program.
   Do not add conversions for the sake of it. Values that differ only in their

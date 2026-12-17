@@ -166,5 +166,74 @@ async fn get_user_prompt(
     left: Arc<BasisNode>,
     right: Arc<BasisNode>
 ) -> Result<String, Errors> {
-    unimplemented!()
+    if left.transformations.len() > 1 {
+        unimplemented!();
+    }
+
+    fn render(
+        normalization_context: Arc<RwLock<NormalizationContext>>,
+        contexts: Vec<Arc<Context>>,
+        basis_node: Arc<BasisNode>
+    ) -> Result<String, Errors> {
+        let sample_size = read_lock!(normalization_context).context_sample_size.clone();
+        let sample = sample_random(contexts, sample_size);
+        let snippets = sample
+            .iter()
+            .map(|context| {
+                context.generate_context_string_translation(
+                    Arc::clone(&normalization_context),
+                    basis_node.clone(),
+                )
+            })
+            .collect::<Result<Vec<String>, Errors>>()?;
+
+        Ok(snippets.join("\n\n---EXAMPLE SEPARATOR---\n\n"))
+    }
+
+    let left_contexts: (Arc<RwLock<NormalizationContext>>, Vec<Arc<Context>>) =  {
+        let lock = read_lock!(translation_context);
+        lock.source
+            .iter()
+            .find_map(|normalization_context| {
+                let inner = read_lock!(normalization_context);
+                inner.basis_node_contexts
+                    .as_ref()?
+                    .get(&left.id)
+                    .cloned()
+                    .map(|contexts| (Arc::clone(normalization_context), contexts))
+            })
+            .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                "Could not find basis node contexts in any normalization context".to_string()
+            ))?
+    };
+    let right_contexts: (Arc<RwLock<NormalizationContext>>, Vec<Arc<Context>>) =  {
+        let lock = read_lock!(translation_context);
+        lock.target
+            .iter()
+            .find_map(|normalization_context| {
+                let inner = read_lock!(normalization_context);
+                inner.basis_node_contexts
+                    .as_ref()?
+                    .get(&right.id)
+                    .cloned()
+                    .map(|contexts| (Arc::clone(normalization_context), contexts))
+            })
+            .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                "Could not find basis node contexts in any normalization context".to_string()
+            ))?
+    };
+
+    let left_context_string = render(left_contexts.0, left_contexts.1, left.clone())?;
+    let right_context_string = render(right_contexts.0, right_contexts.1, right.clone())?;
+
+    let context_string = format!(
+r##"
+[LEFT]
+{}
+
+[RIGHT]
+{}
+"##, left_context_string, right_context_string);
+
+    Ok(context_string)
 }

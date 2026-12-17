@@ -22,6 +22,52 @@ pub struct Context {
 }
 
 impl Context {
+    pub fn generate_context_string_translation(
+        &self,
+        normalization_context: Arc<RwLock<NormalizationContext>>,
+        basis_node: Arc<BasisNode>,
+    ) -> Result<String, Errors> {
+        let meta_context = {
+            let lock = read_lock!(normalization_context);
+            lock.meta_context
+                .as_ref()
+                .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                        "Meta context not provided in normalization context".to_string(),
+                ))?
+                .clone()
+        };
+
+        let spatial_context = self.generate_spatial_context(Arc::clone(&normalization_context))?;
+        let positional_context = self.generate_positional_context(&meta_context)?;
+
+        let mut extracted_data = String::new();
+        for transformation in &basis_node.transformations {
+            let transformed = transformation.transform(self.data_node.clone())?;
+            for value in transformed.fields.get(&transformation.image) {
+                extracted_data.push_str(&format!(
+                    "[NAME]\n{}\n\n[TYPE]\n{}\n\n[VALUE]\n{}\n\n",
+                    transformation.image,
+                    value.type_name(),
+                    value.truncate(),
+                ));
+            }
+        }
+
+        Ok(format!(
+                r##"
+[SPATIAL CONTEXT]
+{}
+
+[POSITIONAL CONTEXT]
+{}
+
+[EXTRACTED DATA]
+{}
+"##,
+spatial_context, positional_context, extracted_data
+        ))
+    }
+
     pub fn generate_context_string_translation_node(
         &self,
         normalization_context: Arc<RwLock<NormalizationContext>>,
