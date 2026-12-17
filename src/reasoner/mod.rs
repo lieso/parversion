@@ -253,7 +253,7 @@ pub trait Reasoner: Send + Sync + Sized + 'static {
         translation_context: Arc<RwLock<TranslationContext>>,
         translation_network: Arc<TranslationNetwork>,
         basis_node: Arc<BasisNode>
-    ) -> Result<(TranslationNode, ReasonerMetadata), Errors> {
+    ) -> Result<(Option<TranslationNode>, ReasonerMetadata), Errors> {
         translation_node::translation_node(
             self,
             translation_context,

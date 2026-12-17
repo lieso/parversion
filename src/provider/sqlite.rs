@@ -596,7 +596,7 @@ impl Provider for SqliteProvider {
         &self,
         translation_network: Arc<TranslationNetwork>,
         basis_node: Arc<BasisNode>
-    ) -> Result<Option<TranslationNode>, Errors> {
+    ) -> Result<Option<Option<TranslationNode>>, Errors> {
         let conn = self.connection.clone();
         let translation_network_key = format!(
             "{}_{}",
@@ -625,7 +625,7 @@ impl Provider for SqliteProvider {
         &self,
         translation_network: Arc<TranslationNetwork>,
         basis_node: Arc<BasisNode>,
-        translation_node: TranslationNode,
+        translation_node: Option<TranslationNode>,
     ) -> Result<(), Errors> {
         let conn = self.connection.clone();
         let translation_network_key = format!(

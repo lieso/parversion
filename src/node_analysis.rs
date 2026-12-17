@@ -152,7 +152,7 @@ async fn generate_translation_node<P: Provider, R: Reasoner>(
     basis_node: Arc<BasisNode>,
     options: &Options,
     stage_context: &StageContext,
-) -> Result<TranslationNode, Errors> {
+) -> Result<Option<TranslationNode>, Errors> {
     log::trace!("In generate_translation_node");
 
     if !options.regenerate {

@@ -28,7 +28,7 @@ pub async fn translation_node<R: Reasoner>(
     translation_context: Arc<RwLock<TranslationContext>>,
     translation_network: Arc<TranslationNetwork>,
     basis_node: Arc<BasisNode>
-) -> Result<(TranslationNode, ReasonerMetadata), Errors> {
+) -> Result<(Option<TranslationNode>, ReasonerMetadata), Errors> {
     log::trace!("In translation_node");
 
     let schema = serde_json::to_value(schemars::schema_for!(TranslationNodeResponse))
@@ -39,9 +39,6 @@ pub async fn translation_node<R: Reasoner>(
         translation_network,
         basis_node,
     )?;
-    log::debug!("┌─── USER PROMPT ───────────────────────────────────────────────┐");
-    log::debug!("{}", user_prompt);
-    log::debug!("└───────────────────────────────────────────────────────────────┘");
     let system_prompt = get_system_prompt(reasoner).await?;
 
     log::debug!("");
@@ -70,15 +67,29 @@ pub async fn translation_node<R: Reasoner>(
     log::debug!("");
 
 
-    unimplemented!();
+    let (result, metadata) = reasoner
+        .execute::<TranslationNodeResponse>(&capability, &system_prompt, &user_prompt, schema)
+        .await?;
 
-    //let (result, metadata) = reasoner
-    //    .execute::<TranslationNodeResponse>(&capability, &system_prompt, &user_prompt, schema)
-    //    .await?;
+    let mut total_tokens: u32 = metadata.input_tokens + metadata.output_tokens;
+    let mut total_cost: f64 = metadata.cost.unwrap_or(0.0);
+    let mut total_prompts = vec![metadata.prompt_hash.clone()];
 
-    //let mut total_tokens: u32 = metadata.input_tokens + metadata.output_tokens;
-    //let mut total_cost: f64 = metadata.cost.unwrap_or(0.0);
-    //let mut total_prompts = vec![metadata.prompt_hash.clone()];
+    let Some(right_node_id) = result.right_node_id else {
+        log::info!("Nodes did not match");
+
+        let reasoner_metadata = ReasonerMetadata {
+            tokens: metadata.input_tokens + metadata.output_tokens,
+            prompts: vec![metadata.prompt_hash.clone()],
+            cost: metadata.cost.unwrap_or(0.0),
+        };
+
+        return Ok((None, reasoner_metadata));
+    };
+
+    unimplemented!()
+
+
 
     //let mut futures = Vec::new();
 

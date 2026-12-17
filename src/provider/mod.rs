@@ -111,12 +111,12 @@ pub trait Provider: Send + Sync + Sized + 'static {
         &self,
         translation_network: Arc<TranslationNetwork>,
         basis_node: Arc<BasisNode>
-    ) -> Result<Option<TranslationNode>, Errors>;
+    ) -> Result<Option<Option<TranslationNode>>, Errors>;
     async fn save_translation_node(
         &self,
         translation_network: Arc<TranslationNetwork>,
         basis_node: Arc<BasisNode>,
-        translation_node: TranslationNode,
+        translation_node: Option<TranslationNode>,
     ) -> Result<(), Errors>;
     async fn get_translation_network(
         &self,
@@ -278,7 +278,7 @@ impl Provider for VoidProvider {
         &self,
         _translation_network: Arc<TranslationNetwork>,
         _basis_node: Arc<BasisNode>
-    ) -> Result<Option<TranslationNode>, Errors> {
+    ) -> Result<Option<Option<TranslationNode>>, Errors> {
         Ok(None)
     }
 
@@ -286,7 +286,7 @@ impl Provider for VoidProvider {
         &self,
         translation_network: Arc<TranslationNetwork>,
         basis_node: Arc<BasisNode>,
-        translation_node: TranslationNode,
+        translation_node: Option<TranslationNode>,
     ) -> Result<(), Errors> {
         Ok(())
     }
