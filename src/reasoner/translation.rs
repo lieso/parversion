@@ -122,8 +122,6 @@ async fn determine_translation<R: Reasoner>(
     log::debug!("└───────────────────────────────────────────────────────────────┘");
     log::debug!("");
 
-    panic!();
-
     let (result, metadata) = reasoner
         .execute::<TranslationResponse>(&capability, &system_prompt, &user_prompt, schema)
         .await?;
@@ -134,18 +132,19 @@ async fn determine_translation<R: Reasoner>(
         cost: metadata.cost.unwrap_or(0.0),
     };
 
-    unimplemented!();
+    let left_field = left.transformations.first().unwrap().image.clone();
+    let right_field = right.transformations.first().unwrap().image.clone();
 
-    //let transformation = Transformation {
-    //    id: ID::new(),
-    //    description: "placeholder".to_string(),
-    //    field: left_field.clone(),
-    //    image: right_field.clone(),
-    //    forward: result.forward_program.clone(),
-    //    inverse: result.inverse_program.clone(),
-    //};
+    let transformation = Transformation {
+        id: ID::new(),
+        description: "placeholder".to_string(),
+        field: left_field,
+        image: right_field,
+        forward: result.forward_program.clone(),
+        inverse: result.inverse_program.clone(),
+    };
 
-    //Ok((transformation, reasoner_metadata))
+    Ok((transformation, reasoner_metadata))
 }
 
 async fn get_system_prompt<R: Reasoner>(reasoner: &R) -> Result<String, Errors> {

@@ -22,11 +22,7 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
     options: &Options,
     stage_context: &StageContext,
 ) -> Result<
-    (
-        HashMap<TranslationNodeID, Arc<TranslationNode>>,
-        HashMap<Lineage, Arc<TranslationNode>>,
-        HashMap<Lineage, Vec<Arc<NormalContext>>>,
-    ),
+    HashMap<TranslationNodeID, Arc<TranslationNode>>,
     Errors,
 > {
     log::trace!("In generate_translation_nodes");
@@ -141,7 +137,20 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
 
     let results = try_join_all(handles).await?;
 
-    unimplemented!()
+    let translation_nodes: Vec<Arc<TranslationNode>> = results
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?
+        .into_iter()
+        .flatten()
+        .map(Arc::new)
+        .collect();
+
+    let hashmap: HashMap<TranslationNodeID, Arc<TranslationNode>> = translation_nodes
+        .into_iter()
+        .map(|translation_node| (translation_node.id.clone(), translation_node))
+        .collect();
+
+    Ok(hashmap)
 }
 
 async fn generate_translation_node<P: Provider, R: Reasoner>(

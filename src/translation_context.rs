@@ -43,12 +43,8 @@ impl TranslationContext {
     pub fn update_translation_nodes(
         &mut self,
         translation_nodes: HashMap<TranslationNodeID, Arc<TranslationNode>>,
-        lookup: HashMap<Lineage, Arc<TranslationNode>>,
-        target_lookup: HashMap<Lineage, Vec<Arc<NormalContext>>>,
     ) {
         self.translation_nodes = Some(translation_nodes);
-        self.translation_nodes_lookup = Some(lookup);
-        self.target_node_lookup = Some(target_lookup);
     }
 
     pub fn update_translated_graph(&mut self, translated: NormalMetaContext) {

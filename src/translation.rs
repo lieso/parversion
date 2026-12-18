@@ -82,7 +82,7 @@ pub async fn translate<P: Provider, R: Reasoner>(
     let start = Instant::now();
     let stage = execution_context.enter_stage("Node translation");
 
-    let (translation_nodes, translation_nodes_lookup, target_node_lookup) =
+    let translation_nodes =
         generate_translation_nodes(
             Arc::clone(&provider),
             Arc::clone(&reasoner),
@@ -96,8 +96,6 @@ pub async fn translate<P: Provider, R: Reasoner>(
         let mut lock = write_lock!(translation_context);
         lock.update_translation_nodes(
             translation_nodes,
-            translation_nodes_lookup,
-            target_node_lookup,
         );
     }
 
@@ -110,8 +108,6 @@ pub async fn translate<P: Provider, R: Reasoner>(
     }
 
     stage.finish();
-
-    unimplemented!();
 
     let start = Instant::now();
     let stage = execution_context.enter_stage("Building translated graph");
@@ -132,6 +128,8 @@ pub async fn translate<P: Provider, R: Reasoner>(
     }
 
     stage.finish();
+
+    unimplemented!();
 
     Ok(translation_context)
 }
@@ -272,6 +270,13 @@ async fn init_translation_context<P: Provider, R: Reasoner>(
 }
 
 fn build_translated_graph(
+    translation_context: Arc<RwLock<TranslationContext>>,
+    _options: &Options,
+) -> Result<NormalMetaContext, Errors> {
+    unimplemented!()
+}
+
+fn _build_translated_graph(
     translation_context: Arc<RwLock<TranslationContext>>,
     _options: &Options,
 ) -> Result<NormalMetaContext, Errors> {
