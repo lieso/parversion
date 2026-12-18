@@ -595,7 +595,7 @@ pub async fn report_basis_networks(
             report!("");
         }
 
-        match network.apply(Arc::clone(&normalization_context), Arc::clone(&parent)) {
+        match network.apply(Arc::clone(&normalization_context), Arc::clone(&parent), None) {
             Ok(normal_meta_context) => {
                 log::debug!(
                     "normal_meta_context contexts: {}",

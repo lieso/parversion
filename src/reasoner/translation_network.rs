@@ -152,7 +152,7 @@ fn make_network_context(
     network: Arc<BasisNetwork>,
 ) -> Result<String, Errors> {
     let parent = Arc::new(RwLock::new(GraphNode::detached()));
-    let normal_meta_context = network.apply(Arc::clone(&normalization_context), parent)?;
+    let normal_meta_context = network.apply(Arc::clone(&normalization_context), parent, None)?;
 
     let sample_size = read_lock!(normalization_context).context_sample_size;
     let children = read_lock!(normal_meta_context.graph_root).children.clone();

@@ -41,6 +41,7 @@ impl BasisNetwork {
         &self,
         normalization_context: Arc<RwLock<NormalizationContext>>,
         parent: Graph,
+        translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<NormalMetaContext, Errors> {
         log::trace!("In apply()");
 

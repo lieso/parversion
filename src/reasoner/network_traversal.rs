@@ -191,7 +191,7 @@ fn get_user_prompt_reflexive(
     let parent = Arc::new(RwLock::new(GraphNode::detached()));
 
     let normal_meta_context =
-        network.apply(Arc::clone(&normalization_context), Arc::clone(&parent))?;
+        network.apply(Arc::clone(&normalization_context), Arc::clone(&parent), None)?;
 
     let normal_contexts: Vec<Arc<NormalContext>> = {
         let root = read_lock!(normal_meta_context.graph_root);

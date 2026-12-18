@@ -63,63 +63,109 @@ impl BasisGraph {
                 |acc: Option<NormalMetaContext>,
                  graph_root|
                  -> Result<Option<NormalMetaContext>, Errors> {
+                    let temp_parent = Arc::new(RwLock::new(GraphNode::detached()));
                     let basis_network = &read_lock!(graph_root).basis_network;
 
-                    let temp_parent = Arc::new(RwLock::new(GraphNode::detached()));
+                    if let Some(translation_context) = translation_context.as_ref() {
+                        let lock = read_lock!(translation_context);
 
-                    let normal_meta_context = basis_network
-                        .apply(Arc::clone(&normalization_context), Arc::clone(&temp_parent))?;
+                        if let Some(translation_network) = lock.translation_networks
+                            .as_ref()
+                            .ok_or_else(|| Errors::DeficientTranslationContextError(
+                                "Could not find translation networks".to_string()
+                            ))?
+                            .values()
+                            .find(|tn| tn.right_lineage == basis_network.lineage)
+                        {
+                            let source_basis_network: Arc<BasisNetwork> = {
+                                lock.source
+                                    .iter()
+                                    .find_map(|nc| {
+                                        let inner = read_lock!(nc);
 
-                    let children = read_lock!(graph_root).children.clone();
+                                        inner
+                                            .basis_networks
+                                            .as_ref()?
+                                            .values()
+                                            .find(|bn| bn.lineage == translation_network.left_lineage)
+                                            .cloned()
+                                    })
+                                    .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                                        "Could not find a basis network for the translation network's left lineage".to_string()
+                                    ))?
+                            };
 
-                    if children.is_empty() {
-                        Self::augment(&normal_meta_context, Arc::clone(&parent))?;
-                    } else {
-                        for child in children {
-                            Self::hierarchize(
-                                Arc::clone(&normalization_context),
-                                &normal_meta_context,
-                                Arc::clone(&child),
-                                Arc::clone(&parent),
-                            )?;
+
+                            let normal_meta_context = basis_network
+                                .apply(
+                                    Arc::clone(&normalization_context),
+                                    Arc::clone(&temp_parent),
+                                    Some(Arc::clone(&translation_context))
+                                )?;
+
+                            unimplemented!();
+
+
+
+
+                        } else {
+                            unimplemented!();
                         }
-                    }
-
-                    if let Some(acc) = acc {
-                        let next_contexts = acc
-                            .contexts
-                            .into_iter()
-                            .chain(normal_meta_context.contexts.clone())
-                            .collect();
-                        let next_graph_root = Arc::clone(&parent);
-                        let next_contexts_lookup = acc
-                            .contexts_lookup
-                            .into_iter()
-                            .chain(normal_meta_context.contexts_lookup)
-                            .collect();
-
-                        let mut next_content_types = acc.semantic_content_types.clone();
-                        next_content_types.extend(basis_network.semantic_content_types.clone());
-
-                        let next_normal_meta_context = NormalMetaContext::new(
-                            next_contexts,
-                            next_graph_root,
-                            next_contexts_lookup,
-                            next_content_types,
-                        );
-
-                        Ok(Some(next_normal_meta_context))
                     } else {
-                        let next_normal_meta_context = NormalMetaContext {
-                            contexts: normal_meta_context.contexts.clone(),
-                            graph_root: Arc::clone(&parent),
-                            contexts_lookup: normal_meta_context.contexts_lookup.clone(),
-                            semantic_content_types: normal_meta_context
-                                .semantic_content_types
-                                .clone(),
-                        };
+                        let normal_meta_context = basis_network
+                            .apply(Arc::clone(&normalization_context), Arc::clone(&temp_parent), None)?;
 
-                        Ok(Some(next_normal_meta_context))
+                        let children = read_lock!(graph_root).children.clone();
+
+                        if children.is_empty() {
+                            Self::augment(&normal_meta_context, Arc::clone(&parent))?;
+                        } else {
+                            for child in children {
+                                Self::hierarchize(
+                                    Arc::clone(&normalization_context),
+                                    &normal_meta_context,
+                                    Arc::clone(&child),
+                                    Arc::clone(&parent),
+                                )?;
+                            }
+                        }
+
+                        if let Some(acc) = acc {
+                            let next_contexts = acc
+                                .contexts
+                                .into_iter()
+                                .chain(normal_meta_context.contexts.clone())
+                                .collect();
+                            let next_graph_root = Arc::clone(&parent);
+                            let next_contexts_lookup = acc
+                                .contexts_lookup
+                                .into_iter()
+                                .chain(normal_meta_context.contexts_lookup)
+                                .collect();
+
+                            let mut next_content_types = acc.semantic_content_types.clone();
+                            next_content_types.extend(basis_network.semantic_content_types.clone());
+
+                            let next_normal_meta_context = NormalMetaContext::new(
+                                next_contexts,
+                                next_graph_root,
+                                next_contexts_lookup,
+                                next_content_types,
+                            );
+
+                            Ok(Some(next_normal_meta_context))
+                        } else {
+                            let next_normal_meta_context = NormalMetaContext {
+                                contexts: normal_meta_context.contexts.clone(),
+                                graph_root: Arc::clone(&parent),
+                                contexts_lookup: normal_meta_context.contexts_lookup.clone(),
+                                semantic_content_types: normal_meta_context
+                                    .semantic_content_types
+                                    .clone(),
+                            };
+
+                            Ok(Some(next_normal_meta_context))
+                        }
                     }
                 },
             )?
