@@ -240,7 +240,7 @@ fn build_normalized_graph(
     let root = Arc::new(RwLock::new(GraphNode::detached()));
 
     let mut normalized =
-        basis_graph.apply(Arc::clone(&normalization_context), Arc::clone(&root))?;
+        basis_graph.apply(Arc::clone(&normalization_context), Arc::clone(&root), None)?;
 
     let root_context = Arc::new(NormalContext {
         id: ID::new(),
