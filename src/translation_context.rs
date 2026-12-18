@@ -14,7 +14,7 @@ pub struct TranslationContext {
     pub translation_nodes: Option<HashMap<TranslationNodeID, Arc<TranslationNode>>>,
     pub translation_nodes_lookup: Option<HashMap<Lineage, Arc<TranslationNode>>>,
     pub target_node_lookup: Option<HashMap<Lineage, Vec<Arc<NormalContext>>>>,
-    pub translated: Option<NormalMetaContext>,
+    pub translated: Vec<NormalMetaContext>,
 }
 
 impl TranslationContext {
@@ -29,7 +29,7 @@ impl TranslationContext {
             translation_nodes: None,
             translation_nodes_lookup: None,
             target_node_lookup: None,
-            translated: None,
+            translated: Vec::new(),
         }
     }
 
@@ -47,8 +47,8 @@ impl TranslationContext {
         self.translation_nodes = Some(translation_nodes);
     }
 
-    pub fn update_translated_graph(&mut self, translated: NormalMetaContext) {
-        self.translated = Some(translated);
+    pub fn update_translated_graphs(&mut self, translated: Vec<NormalMetaContext>) {
+        self.translated = translated;
     }
 
     pub fn get_context_sample_size(&self) -> usize {

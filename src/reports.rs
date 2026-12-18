@@ -851,61 +851,62 @@ pub async fn report_translation_nodes(
 pub async fn report_translated_graph(
     translation_context: Arc<RwLock<TranslationContext>>,
 ) -> Result<(), Errors> {
-    let translated = {
-        let lock = read_lock!(translation_context);
-        lock.translated.clone().ok_or_else(|| {
-            Errors::DeficientTranslationContextError(
-                "Translated graph not provided in translation context".to_string(),
-            )
-        })?
-    };
+    unimplemented!();
+    //let translated = {
+    //    let lock = read_lock!(translation_context);
+    //    lock.translated.clone().ok_or_else(|| {
+    //        Errors::DeficientTranslationContextError(
+    //            "Translated graph not provided in translation context".to_string(),
+    //        )
+    //    })?
+    //};
 
-    report!("{}=== Translated Graph Report ==={}", ORANGE, RESET);
-    report!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
-    report!(
-        "{}  contexts: {}{}",
-        ORANGE,
-        translated.contexts.len(),
-        RESET
-    );
-    report!(
-        "{}  contexts_lookup: {}{}",
-        ORANGE,
-        translated.contexts_lookup.len(),
-        RESET
-    );
-    report!(
-        "{}  root id: {}{}",
-        ORANGE,
-        read_lock!(translated.graph_root).id.to_string(),
-        RESET
-    );
-    report!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
+    //report!("{}=== Translated Graph Report ==={}", ORANGE, RESET);
+    //report!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
+    //report!(
+    //    "{}  contexts: {}{}",
+    //    ORANGE,
+    //    translated.contexts.len(),
+    //    RESET
+    //);
+    //report!(
+    //    "{}  contexts_lookup: {}{}",
+    //    ORANGE,
+    //    translated.contexts_lookup.len(),
+    //    RESET
+    //);
+    //report!(
+    //    "{}  root id: {}{}",
+    //    ORANGE,
+    //    read_lock!(translated.graph_root).id.to_string(),
+    //    RESET
+    //);
+    //report!("{}-----------------------------------------------------------------------------------------------------{}", ORANGE, RESET);
 
-    let format = DocumentFormat {
-        format_type: DocumentType::Json,
-        encoding: None,
-        indent: Some(2),
-        line_ending: None,
-        headers: None,
-        wrap_text: None,
-        exclude_nulls: None,
-        custom_delimiter: None,
-    };
+    //let format = DocumentFormat {
+    //    format_type: DocumentType::Json,
+    //    encoding: None,
+    //    indent: Some(2),
+    //    line_ending: None,
+    //    headers: None,
+    //    wrap_text: None,
+    //    exclude_nulls: None,
+    //    custom_delimiter: None,
+    //};
 
-    match Document::from_normal_meta_context(&translated, &format) {
-        Ok(document) => {
-            report!("{}{}{}", ORANGE, document.data, RESET);
-        }
-        Err(e) => {
-            report!("{}  Error converting to document: {:?}{}", ORANGE, e, RESET);
-        }
-    }
+    //match Document::from_normal_meta_context(&translated, &format) {
+    //    Ok(document) => {
+    //        report!("{}{}{}", ORANGE, document.data, RESET);
+    //    }
+    //    Err(e) => {
+    //        report!("{}  Error converting to document: {:?}{}", ORANGE, e, RESET);
+    //    }
+    //}
 
-    report!("");
-    report!("{}=== End Translated Graph Report ==={}", ORANGE, RESET);
+    //report!("");
+    //report!("{}=== End Translated Graph Report ==={}", ORANGE, RESET);
 
-    Ok(())
+    //Ok(())
 }
 
 pub async fn report_translation_initialization(

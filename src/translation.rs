@@ -112,11 +112,11 @@ pub async fn translate<P: Provider, R: Reasoner>(
     let start = Instant::now();
     let stage = execution_context.enter_stage("Building translated graph");
 
-    let translated = build_translated_graph(Arc::clone(&translation_context), options)?;
+    let translated = build_translated_graphs(Arc::clone(&translation_context), options)?;
 
     {
         let mut lock = write_lock!(translation_context);
-        lock.update_translated_graph(translated.clone());
+        lock.update_translated_graphs(translated.clone());
     }
 
     let elapsed = start.elapsed();
@@ -269,10 +269,10 @@ async fn init_translation_context<P: Provider, R: Reasoner>(
     ))))
 }
 
-fn build_translated_graph(
+fn build_translated_graphs(
     translation_context: Arc<RwLock<TranslationContext>>,
     _options: &Options,
-) -> Result<NormalMetaContext, Errors> {
+) -> Result<Vec<NormalMetaContext>, Errors> {
     unimplemented!()
 }
 
