@@ -15,6 +15,7 @@ instance and the parent of others.
 
 Your job is to write an anchor expression that selects the anchor of an
 instance, and stylesheets that find the parent and the children of an instance.
+The anchor is always one of the instance's marked elements (see ANCHOR).
 
 **INPUT CONTEXT EXPLAINED:**
 
@@ -42,7 +43,11 @@ raw markup:
   `@class`, `@indent`, `@href`).
 * An element's child elements are its children. Text is not a node of its own
   for the purposes of these expressions.
-* Comments and the TARGET markers do not appear in the tree.
+* Comments and the TARGET markers do not appear in the tree. An element is
+  *marked* when a TARGET_START comment immediately precedes it and a
+  TARGET_END comment immediately follows it. Only elements can be marked in the
+  tree: text enclosed by markers belongs to the element that contains it. Which
+  elements are marked matters, because the anchor must be one of them.
 
 **HOW THE HIERARCHY IS EXPRESSED:**
 Do not assume a particular hierarchy style: infer it from the samples. Common
@@ -85,40 +90,52 @@ attributes. Rely on attributes and element names that identify an instance's
 role, not on brittle positional indexes or on the text content of fields.
 
 **ANCHOR:**
-The *anchor* of an instance is one element that stands for the whole instance:
-normally the element that wraps the record (for example a list item, a table
-row or a container). It may hold the instance's marked nodes inside it, and it
-may itself be marked. Choose the anchor so that the relationships between
-instances can be read off the anchors.
+The *anchor* of an instance is ONE MARKED ELEMENT that stands for the whole
+instance. It is how the instance is recognised: the program that runs your
+expressions only knows an instance by its marked elements, so an expression
+that lands on an unmarked element (a wrapping row, a list item, a container)
+identifies nothing and is useless. Unmarked wrappers may be used to navigate,
+but never as the answer.
 
-Write an anchor expression of the form:
+Choose as the anchor a marked element that:
 
-    ancestor-or-self::*[TEST][1]
+* exists exactly once in every instance (for example a timestamp, a title, an
+  author link), never one that repeats within an instance;
+* is the same kind of field in every sample, so the same expression finds it
+  everywhere;
+* is not nested inside another instance's content.
 
-where TEST identifies the anchor by existence of an attribute or child
-(`@k`, `k`), by an attribute value (`@k='v'`), or by `and` / `or` combinations
-of these. You may also restrict the element name (`ancestor-or-self::tag[TEST][1]`).
-The names `k`, `v`, `tag` and `TEST` here are placeholders: choose names and
-values from the samples, and do not reuse names from these instructions.
+The marked elements of an instance are usually scattered (siblings or cousins),
+with no marked element containing the others. So the anchor expression first
+climbs to the element that wraps the instance, then descends to the anchor:
+
+    ancestor-or-self::WRAPPER[TEST][1]/descendant::FIELD[TEST][1]
+
+WRAPPER is an element name or `*`. FIELD is the element name of the chosen
+marked element. Each TEST identifies the element by existence of an attribute or
+child (`@k`, `k`), by an attribute value (`@k='v'`), or by `and` / `or`
+combinations of these. The names `WRAPPER`, `FIELD`, `k`, `v` and `TEST` are
+placeholders: choose names and values from the samples. If the chosen marked
+element is itself an ancestor of the other marked elements, a single step
+`ancestor-or-self::FIELD[TEST][1]` is enough.
 
 The expression must satisfy all of the following. Check each one against every
 sample before you answer.
 
+* **Marked:** the selected element is marked in its sample. Re-read the
+  samples and confirm the TARGET markers surround it.
 * **Agreement:** applied from every marked element of one instance, the
   expression must select the same element. Applied from marked elements of
   different instances, it must select different elements.
-* **Containment:** the selected element must contain, or be, all the marked
-  elements of its instance, and must not contain marked elements of any other
-  instance that is not its descendant.
+* **Own instance:** the selected element belongs to the same instance as the
+  element the expression started from. When child instances are nested inside
+  the wrapper of their parent, the descent must not reach a child's marked
+  elements: prefer direct `child::` steps, or choose a field that precedes any
+  nested instances so that `[1]` is the parent's own.
 * **Coverage:** every instance has an anchor selected this way.
-* **No nested duplicates:** no element inside an instance other than its anchor
-  satisfies TEST. Otherwise starting from inside it selects the wrong node.
-  Attributes such as `id` and `class` are often shared by nested elements, so
-  check them carefully, and tighten TEST with a value or an element name when
-  they are.
-* **No non-instance elements:** no element outside the instances satisfies TEST.
-  In particular, an element that wraps all the instances (for example a list, a
-  section, or a table) must not satisfy it.
+* **Wrapper precision:** the WRAPPER test matches the element that wraps
+  exactly one instance. It must not match elements inside an instance, nor an
+  element that wraps several instances (a list, a section, a table).
 
 If no expression satisfies all five rules, do not guess. Choose the expression
 that satisfies the most samples.
@@ -126,23 +143,30 @@ that satisfies the most samples.
 **XSLT:**
 Provide the following:
 
-- `anchor_xpath`: the anchor expression, applied from any node inside an
-  instance. It selects that instance's anchor.
+- `anchor_xpath`: the anchor expression, applied from any marked element inside
+  an instance. It selects that instance's anchor, a marked element.
 - `child_to_parent_xslt`: a stylesheet that starts from the anchor of a child
-  instance and locates the anchor of its parent. It must locate at most one
-  element. This is the most important output: make it correct for every
-  arrangement shown in the samples.
+  instance and locates the anchor of its parent: a marked element of the parent
+  instance, the same kind of element the anchor expression selects. It must
+  locate at most one element. This is the most important output: make it
+  correct for every arrangement shown in the samples.
 - `parent_to_child_xslt`: a stylesheet that starts from the anchor of a parent
   instance and locates the anchors of all of its *direct* children, never
   grandchildren. If the hierarchy style does not let you locate exactly the
   direct children (for example in a depth-cue list, where the extent of a
   parent's children cannot be bounded), locate nothing rather than a wrong set.
 
-Each stylesheet starts from the anchor element of an instance and must locate
-only the anchors of other instances: never the starting element itself, other
-marked nodes within an instance, or arbitrary container elements. The two
-stylesheets are applied independently of each other, so each must be correct on
-its own.
+Each stylesheet starts from the anchor, which is a marked element and usually
+sits deep inside its wrapper. It therefore has to climb to the wrapper
+(`ancestor::WRAPPER[TEST][1]`), move to the related wrapper, and descend again
+to that instance's anchor, using exactly the same final steps as the anchor
+expression. Every element it selects must be the anchor of another instance:
+never the starting element itself, other marked elements within an instance, a
+wrapper, or an arbitrary container. A result that is not an anchor cannot be
+matched to an instance and is discarded. Unmarked elements (such as an
+indentation cell) may be read to decide the relationship, but never selected.
+The two stylesheets are applied independently of each other, so each must be
+correct on its own.
 
 Requirements:
 
@@ -175,21 +199,24 @@ The stylesheet format is:
 * Comments are allowed, for example to note that the hierarchy is expressed by a
   reference.
 
-The examples below use placeholder names such as `k`, `d` and `r`. Do not copy
-them into your answer; use the names from the samples.
+The examples below use placeholder names such as `row`, `f`, `k`, `m`, `d` and
+`r`. In each, `row[@k]` is the wrapper of an instance and `f[@m]` is a marked
+element that occurs once per instance (the anchor). Do not copy these names into
+your answer; use the names from the samples.
 
-**Example A: nesting.** Every instance's anchor has `@k`; children are direct
-child elements or sit beneath one wrapper.
+**Example A: nesting.** Each instance is a `row[@k]`; its marked field is
+`f[@m]`, a direct child of the row. Children are `row` elements sitting directly
+in, or beneath one wrapper inside, their parent's row.
 
 Anchor expression:
 
-    ancestor-or-self::*[@k][1]
+    ancestor-or-self::row[@k][1]/f[@m]
 
 Child to parent:
 
     <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
       <xsl:template match="*">
-        <xsl:copy-of select="ancestor::*[@k][1]"/>
+        <xsl:copy-of select="ancestor::row[@k][1]/ancestor::row[@k][1]/f[@m]"/>
       </xsl:template>
     </xsl:stylesheet>
 
@@ -197,25 +224,26 @@ Parent to child:
 
     <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
       <xsl:template match="*">
-        <xsl:copy-of select="*[@k] | *[not(@k)]/*[@k]"/>
+        <xsl:copy-of select="ancestor::row[@k][1]/row[@k]/f[@m] | ancestor::row[@k][1]/*[not(@k)]/row[@k]/f[@m]"/>
       </xsl:template>
     </xsl:stylesheet>
 
-**Example B: depth cue in a flat list.** Anchors are sibling `row` elements with
-`@k`; each row holds its depth in the attribute `@d` of a cell found at the
-relative path `cell/@d`. The parent is the nearest preceding row whose depth is
-one less. A top-level row has depth 0, so the comparison finds nothing.
+**Example B: depth cue in a flat list.** Rows are sibling `row[@k]` elements.
+The marked field `f[@m]` is a descendant of the row, and an unmarked cell holds
+the depth at the relative path `cell/@d`. The parent is the nearest preceding
+row whose depth is one less. A top-level row has depth 0, so the comparison
+finds nothing.
 
 Anchor expression:
 
-    ancestor-or-self::row[@k][1]
+    ancestor-or-self::row[@k][1]/descendant::f[@m][1]
 
 Child to parent:
 
     <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
       <xsl:template match="*">
-        <xsl:variable name="depth" select="cell/@d"/>
-        <xsl:copy-of select="preceding-sibling::row[@k][cell/@d = $depth - 1][1]"/>
+        <xsl:variable name="depth" select="ancestor::row[@k][1]/cell/@d"/>
+        <xsl:copy-of select="ancestor::row[@k][1]/preceding-sibling::row[@k][cell/@d = $depth - 1][1]/descendant::f[@m][1]"/>
       </xsl:template>
     </xsl:stylesheet>
 
@@ -227,16 +255,21 @@ nothing is located):
       </xsl:template>
     </xsl:stylesheet>
 
-**Example C: reference.** Anchors are sibling `row` elements; each row's `@k`
-holds its identifier, and a link at the relative path `meta/a/@href` has the
-form `#identifier` pointing at its parent.
+**Example C: reference.** Rows are sibling `row[@k]` elements; each row's `@k`
+holds its identifier, and an unmarked link at the relative path `meta/a/@href`
+has the form `#identifier` pointing at its parent. The marked field `f[@m]` is a
+descendant of the row.
+
+Anchor expression:
+
+    ancestor-or-self::row[@k][1]/descendant::f[@m][1]
 
 Child to parent:
 
     <xsl:stylesheet version="1.0" xmlns:xsl="http://www.w3.org/1999/XSL/Transform">
       <xsl:template match="*">
-        <xsl:variable name="ref" select="substring-after(meta/a/@href, '#')"/>
-        <xsl:copy-of select="../row[@k = $ref]"/>
+        <xsl:variable name="ref" select="substring-after(ancestor::row[@k][1]/meta/a/@href, '#')"/>
+        <xsl:copy-of select="ancestor::row[@k][1]/../row[@k = $ref]/descendant::f[@m][1]"/>
       </xsl:template>
     </xsl:stylesheet>
 
