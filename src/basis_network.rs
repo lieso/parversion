@@ -64,6 +64,7 @@ impl BasisNetwork {
             &mut HashSet::new(),
             Arc::clone(&meta_context.graph_root),
             Arc::clone(&parent),
+            translation_context.clone(),
         )?;
 
         Ok(NormalMetaContext::new(
@@ -82,6 +83,7 @@ impl BasisNetwork {
         processed_contexts: &mut HashSet<ContextID>,
         current: Graph,
         parent: Graph,
+        translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<(), Errors> {
         let meta_context = {
             let lock = read_lock!(normalization_context);
@@ -116,6 +118,7 @@ impl BasisNetwork {
                         normal_contexts,
                         normal_contexts_lookup,
                         processed_contexts,
+                        translation_context.clone(),
                     )?;
                 }
             }
@@ -129,6 +132,7 @@ impl BasisNetwork {
                 processed_contexts,
                 Arc::clone(child),
                 Arc::clone(&parent),
+                translation_context.clone(),
             )?;
         }
 
@@ -143,6 +147,7 @@ impl BasisNetwork {
         normal_contexts: &mut HashMap<ID, Arc<NormalContext>>,
         normal_contexts_lookup: &mut HashMap<ID, Arc<NormalContext>>,
         processed_contexts: &mut HashSet<ContextID>,
+        translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<Arc<NormalContext>, Errors> {
         log::trace!("In process_network");
 
@@ -234,6 +239,7 @@ impl BasisNetwork {
                                     processed_contexts,
                                     next_context.graph_node.clone(),
                                     graph_node.clone(),
+                                    translation_context.clone(),
                                 )?;
                             } else {
                                 log::warn!("Traversed to a basis node outside the current network, but has not been placed in any BasisNetwork");
