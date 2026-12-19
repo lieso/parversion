@@ -508,6 +508,12 @@ pub fn traverse_using_xpath_predicate(
                 .collect();
             Ok(filtered)
         }
+        XPathPredicate::PositionCompare { op, value } => Ok(values
+            .into_iter()
+            .enumerate()
+            .filter(|(i, _)| op.apply((*i + 1) as f64, *value as f64))
+            .map(|(_, v)| v)
+            .collect()),
         XPathPredicate::Position(index) => {
             log::info!(
                 "XPATH PREDICATE::Position - filtering for position {}",

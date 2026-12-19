@@ -66,6 +66,28 @@ pub enum XPathAxis {
     AncestorOrSelf,
 }
 
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, Hash, Eq, PartialEq)]
+pub enum CompareOp { Eq, Ne, Lt, Le, Gt, Ge }
+
+impl CompareOp {
+    pub fn apply(&self, lhs: f64, rhs: f64) -> bool {
+        match self {
+            CompareOp::Eq => lhs == rhs,
+            CompareOp::Ne => lhs != rhs,
+            CompareOp::Lt => lhs < rhs,
+            CompareOp::Le => lhs <= rhs,
+            CompareOp::Gt => lhs > rhs,
+            CompareOp::Ge => lhs >= rhs,
+        }
+    }
+    pub fn symbol(&self) -> &'static str {
+        match self {
+            CompareOp::Eq => "=", CompareOp::Ne => "!=", CompareOp::Lt => "<",
+            CompareOp::Le => "<=", CompareOp::Gt => ">", CompareOp::Ge => ">=",
+        }
+    }
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Hash, Eq, PartialEq)]
 pub enum XPathPredicate {
     Position(usize),
@@ -84,6 +106,7 @@ pub enum XPathPredicate {
     ContainsText { value: String },
     NormalizedTextNonEmpty,
     NormalizedTextEquals { value: String },
+    PositionCompare { op: CompareOp, value: usize },
 }
 
 #[derive(Clone, Debug)]
@@ -1074,6 +1097,21 @@ impl XPathPredicate {
             return Ok(XPathPredicate::And(predicates));
         }
 
+        if let Some(rest) = s.strip_prefix("position()") {
+            let rest = rest.trim_start();
+            for (token, op) in [
+                ("!=", CompareOp::Ne), ("<=", CompareOp::Le), (">=", CompareOp::Ge),
+                ("=", CompareOp::Eq), ("<", CompareOp::Lt), (">", CompareOp::Gt),
+            ] {
+                if let Some(num) = rest.strip_prefix(token) {
+                    let value = num.trim().parse::<usize>().map_err(|_| {
+                        Errors::XPathParseError(format!("Unsupported position() operand: {}", s))
+                    })?;
+                    return Ok(XPathPredicate::PositionCompare { op, value });
+                }
+            }
+        }
+
         if is_normalize_space_call(s) {
             return Ok(XPathPredicate::NormalizedTextNonEmpty);
         }
@@ -1249,6 +1287,7 @@ impl fmt::Display for XPathPredicate {
                 .map(|p| p.to_string())
                 .collect::<Vec<_>>()
                 .join(" or "),
+            XPathPredicate::PositionCompare { op, value } => format!("position(){}{}", op.symbol(), value),
         };
 
         write!(f, "{}", s)
