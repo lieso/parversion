@@ -80,7 +80,7 @@ impl BasisGraph {
                             .values()
                             .find(|tn| tn.right_lineage == basis_network.lineage)
                         {
-                            let source_basis_network: (Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>) = {
+                            let (source_normalization_context, source_basis_network): (Arc<RwLock<NormalizationContext>>, Arc<BasisNetwork>) = {
                                 lock.source
                                     .iter()
                                     .find_map(|nc| {
@@ -97,28 +97,59 @@ impl BasisGraph {
                                         "Could not find a basis network for the translation network's left lineage".to_string()
                                     ))?
                             };
-                            next_content_types.extend(source_basis_network.1.semantic_content_types.clone());
+                            next_content_types.extend(source_basis_network.semantic_content_types.clone());
 
-                            let normal_meta_context = source_basis_network.1
+                            let normal_meta_context = source_basis_network
                                 .apply(
-                                    Arc::clone(&source_basis_network.0),
+                                    Arc::clone(&source_normalization_context),
                                     Arc::clone(&temp_parent),
                                     Some(Arc::clone(&translation_context))
                                 )?;
 
 
+
+
+
+                            let source_basis_graph: Arc<BasisGraph> = {
+                                let lock = read_lock!(source_normalization_context);
+                                lock.basis_graph
+                                    .as_ref()
+                                    .ok_or_else(|| Errors::DeficientNormalizationContextError(
+                                        "Could not find basis graph in source normalization context".to_string()
+                                    ))?
+                                    .clone()
+                            };
+
+
+                            let source_graph = source_basis_graph
+                                .graph_roots
+                                .iter()
+                                .find(|source_graph_root| {
+                                    read_lock!(source_graph_root).basis_network.id == source_basis_network.id
+                                });
+
+
+
                             let children = read_lock!(graph_root).children.clone();
+
+
+
 
                             if children.is_empty() {
                                 Self::augment(&normal_meta_context, Arc::clone(&parent))?;
                             } else {
-                                for child in children {
-                                    Self::hierarchize(
-                                        Arc::clone(&source_basis_network.0),
-                                        &normal_meta_context,
-                                        Arc::clone(&child),
-                                        Arc::clone(&parent),
-                                    )?;
+
+                                if let Some(source_graph) = source_graph {
+                                    let source_children = read_lock!(source_graph).children.clone();
+
+                                    for child in source_children {
+                                        Self::hierarchize(
+                                            Arc::clone(&source_normalization_context),
+                                            &normal_meta_context,
+                                            Arc::clone(&child),
+                                            Arc::clone(&parent),
+                                        )?;
+                                    }
                                 }
                             }
 
