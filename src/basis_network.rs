@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, RwLock};
 
 use crate::basis_node::BasisNode;
-use crate::data_node::{DataNode, DataNodeFields};
+use crate::data_node::{DataNode, DataNodeFields, FieldValue};
 use crate::graph_node::{Graph, GraphNode};
 use crate::network::Network;
 use crate::normal_context::NormalContext;
@@ -12,6 +12,7 @@ use crate::prelude::*;
 use crate::traversal::{Traversal, TraversalKind};
 use crate::xpath::{Variables, XPath};
 use crate::translation_node::TranslationNode;
+use crate::translation_network::TranslationNetwork;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct BasisNetworkMetadata {
@@ -151,7 +152,7 @@ impl BasisNetwork {
         translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<Arc<NormalContext>, Errors> {
         log::trace!("In process_network");
-
+        
         let graph_node = {
             let mut detached = GraphNode::detached();
             detached.parents = vec![Arc::clone(&parent)];
@@ -295,6 +296,152 @@ impl BasisNetwork {
         translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<Arc<NormalContext>, Errors> {
         log::trace!("In enumerate");
+
+
+
+
+
+
+        if let Some(translation_context) = translation_context {
+            let lock = read_lock!(translation_context);
+
+
+            let translation_network: Option<Arc<TranslationNetwork>> = lock.translation_networks
+                .as_ref()
+                .ok_or_else(|| Errors::DeficientTranslationContextError(
+                    "Translation networks not provided in translation context".to_string()
+                ))?
+                .values()
+                .find(|item| item.left_lineage == self.lineage)
+                .cloned();
+
+            if let Some(translation_network) = translation_network {
+
+
+                let target_basis_node: Option<Arc<BasisNode>> = lock.target
+                    .iter()
+                    .find_map(|normalization_context| {
+                        let inner = read_lock!(normalization_context);
+
+                        inner.basis_nodes
+                            .as_ref()?
+                            .values()
+                            .find(|bn| bn.lineage == translation_network.right_lineage)
+                            .cloned()
+                    });
+
+                if let Some(target_basis_node) = target_basis_node {
+                    log::info!("There is a translation network that maps an enumeration network to a basis node");
+
+
+
+
+
+                    let mut network_contexts = network_contexts.clone();
+
+                    network_contexts
+                        .sort_by_cached_key(|context| read_lock!(context.graph_node).document_path());
+
+                    let image = target_basis_node
+                        .transformations
+                        .last()
+                        .ok_or_else(|| Errors::UnexpectedError(
+                                "Target basis node has no transformations".to_string(),
+                        ))?
+                        .image
+                        .clone();
+
+                    let initial = DataNode {
+                        id: ID::new(),
+                        fields: DataNodeFields::new(),
+                        description: "placeholder".to_string(),
+                    };
+
+                    let data_node = network_contexts.iter().try_fold(
+                        initial,
+                        |mut acc, network_context| -> Result<DataNode, Errors> {
+                            let basis_node = {
+                                let lock = read_lock!(normalization_context);
+                                let lookup = lock.context_basis_node.as_ref().ok_or_else(|| {
+                                    Errors::DeficientNormalizationContextError(
+                                        "Missing context_basis_node lookup".to_string(),
+                                    )
+                                })?;
+
+                                lookup
+                                    .get(&network_context.id)
+                                    .ok_or_else(|| Errors::UnexpectedError(
+                                            "No basis node for network context".to_string(),
+                                    ))?
+                                    .clone()
+                            };
+
+                            if let Some(applied) = basis_node.apply(network_context.clone())? {
+                                // Collect every value from the applied node, ignoring its own keys,
+                                // and file them under the target image key.
+                                let values: Vec<FieldValue> = applied
+                                    .fields
+                                    .iter()
+                                    .map(|(_, value)| value.clone())
+                                    .collect();
+
+                                for value in values {
+                                    acc.fields.insert(image.clone(), value);
+                                }
+                            }
+
+                            Ok(acc)
+                        },
+                        )?;
+
+                    let network = Arc::new(Network {
+                        id: ID::new(),
+                        name: String::new(),
+                        description: None,
+                    });
+
+                    let container_context = Arc::new(NormalContext {
+                        id: ID::new(),
+                        network: network.clone(),
+                        data_node: data_node.into(),
+                        graph_node: Arc::clone(&graph_node),
+                        contexts: vec![],
+                    });
+
+                    normal_contexts.insert(container_context.id.clone(), Arc::clone(&container_context));
+                    normal_contexts_lookup.insert(
+                        read_lock!(&container_context.graph_node).id.clone(),
+                        Arc::clone(&container_context),
+                    );
+                    normal_contexts_lookup.insert(container_context.id.clone(), Arc::clone(&container_context));
+
+                    write_lock!(parent)
+                        .children
+                        .push(container_context.graph_node.clone());
+
+                    return Ok(container_context.clone());
+
+
+
+
+
+
+                }
+
+
+            } else {
+
+            }
+        }
+
+
+
+
+
+
+
+
+
 
         let network = Arc::new(Network {
             id: ID::new(),
