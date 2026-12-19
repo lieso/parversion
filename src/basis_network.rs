@@ -11,6 +11,7 @@ use crate::normal_meta_context::NormalMetaContext;
 use crate::prelude::*;
 use crate::traversal::{Traversal, TraversalKind};
 use crate::xpath::{Variables, XPath};
+use crate::translation_node::TranslationNode;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
 pub struct BasisNetworkMetadata {
@@ -416,7 +417,44 @@ impl BasisNetwork {
                 if let Some(next_data_node) = basis_node.apply(context.clone())? {
                     if let Some(translation_context) = &translation_context {
                         let lock = read_lock!(translation_context);
-                        unimplemented!()
+
+                        let translation_node: Option<Arc<TranslationNode>> = lock.translation_nodes_lookup
+                            .as_ref()
+                            .ok_or_else(|| Errors::DeficientTranslationContextError(
+                                "Translation nodes lookup not provided in translation context".to_string()
+                            ))?
+                            .get(&basis_node.lineage)
+                            .cloned();
+
+                        if let Some(translation_node) = translation_node {
+                            if translation_node.transformations.len() > 1 {
+                                unimplemented!();
+                            }
+
+                            if translation_node.transformations.is_empty() {
+                                let empty_data_node = DataNode {
+                                    id: ID::new(),
+                                    fields: DataNodeFields::new(),
+                                    description: "placeholder".to_string()
+                                };
+
+                                Ok(DataNode::from_data_nodes(vec![acc, empty_data_node.clone()]))
+                            } else {
+                                let transformation = translation_node.transformations.first().unwrap();
+
+                                let translated_data_node = transformation.transform(next_data_node.into())?;
+
+                                Ok(DataNode::from_data_nodes(vec![acc, translated_data_node.clone()]))
+                            }
+                        } else {
+                            let empty_data_node = DataNode {
+                                id: ID::new(),
+                                fields: DataNodeFields::new(),
+                                description: "placeholder".to_string()
+                            };
+
+                            Ok(DataNode::from_data_nodes(vec![acc, empty_data_node.clone()]))
+                        }
                     } else {
                         Ok(DataNode::from_data_nodes(vec![acc, next_data_node]))
                     }
