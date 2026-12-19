@@ -83,7 +83,7 @@ pub async fn translate<P: Provider, R: Reasoner>(
     let start = Instant::now();
     let stage = execution_context.enter_stage("Node translation");
 
-    let translation_nodes =
+    let (translation_nodes, translation_node_lookup) =
         generate_translation_nodes(
             Arc::clone(&provider),
             Arc::clone(&reasoner),
@@ -97,6 +97,7 @@ pub async fn translate<P: Provider, R: Reasoner>(
         let mut lock = write_lock!(translation_context);
         lock.update_translation_nodes(
             translation_nodes,
+            translation_node_lookup,
         );
     }
 

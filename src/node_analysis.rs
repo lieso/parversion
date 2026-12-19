@@ -22,7 +22,10 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
     options: &Options,
     stage_context: &StageContext,
 ) -> Result<
-    HashMap<TranslationNodeID, Arc<TranslationNode>>,
+    (
+        HashMap<TranslationNodeID, Arc<TranslationNode>>,
+        HashMap<Lineage, Arc<TranslationNode>>,
+    ),
     Errors,
 > {
     log::trace!("In generate_translation_nodes");
@@ -146,11 +149,21 @@ pub async fn generate_translation_nodes<P: Provider, R: Reasoner>(
         .collect();
 
     let hashmap: HashMap<TranslationNodeID, Arc<TranslationNode>> = translation_nodes
-        .into_iter()
-        .map(|translation_node| (translation_node.id.clone(), translation_node))
+        .iter()
+        .map(|translation_node| (translation_node.id.clone(), translation_node.clone()))
         .collect();
 
-    Ok(hashmap)
+    let lookup: HashMap<Lineage, Arc<TranslationNode>> = translation_nodes
+        .iter()
+        .flat_map(|translation_node| {
+            vec![
+                (translation_node.left_lineage.clone(), translation_node.clone()),
+                (translation_node.right_lineage.clone(), translation_node.clone()),
+            ]
+        })
+        .collect();
+
+    Ok((hashmap, lookup))
 }
 
 async fn generate_translation_node<P: Provider, R: Reasoner>(

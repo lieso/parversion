@@ -13,7 +13,6 @@ pub struct TranslationContext {
     pub translation_networks: Option<HashMap<TranslationNetworkID, Arc<TranslationNetwork>>>,
     pub translation_nodes: Option<HashMap<TranslationNodeID, Arc<TranslationNode>>>,
     pub translation_nodes_lookup: Option<HashMap<Lineage, Arc<TranslationNode>>>,
-    pub target_node_lookup: Option<HashMap<Lineage, Vec<Arc<NormalContext>>>>,
     pub translated: Vec<NormalMetaContext>,
 }
 
@@ -28,7 +27,6 @@ impl TranslationContext {
             translation_networks: None,
             translation_nodes: None,
             translation_nodes_lookup: None,
-            target_node_lookup: None,
             translated: Vec::new(),
         }
     }
@@ -43,8 +41,10 @@ impl TranslationContext {
     pub fn update_translation_nodes(
         &mut self,
         translation_nodes: HashMap<TranslationNodeID, Arc<TranslationNode>>,
+        translation_nodes_lookup: HashMap<Lineage, Arc<TranslationNode>>,
     ) {
         self.translation_nodes = Some(translation_nodes);
+        self.translation_nodes_lookup = Some(translation_nodes_lookup);
     }
 
     pub fn update_translated_graphs(&mut self, translated: Vec<NormalMetaContext>) {

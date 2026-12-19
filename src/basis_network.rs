@@ -269,6 +269,7 @@ impl BasisNetwork {
                 network_contexts,
                 normal_contexts,
                 normal_contexts_lookup,
+                translation_context.clone()
             )?),
             NetworkShape::Enumeration => Ok(self.enumerate(
                 Arc::clone(&parent),
@@ -277,6 +278,7 @@ impl BasisNetwork {
                 network_contexts,
                 normal_contexts,
                 normal_contexts_lookup,
+                translation_context.clone()
             )?),
         }
     }
@@ -289,6 +291,7 @@ impl BasisNetwork {
         network_contexts: Vec<Arc<Context>>,
         normal_contexts: &mut HashMap<ID, Arc<NormalContext>>,
         normal_contexts_lookup: &mut HashMap<ID, Arc<NormalContext>>,
+        translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<Arc<NormalContext>, Errors> {
         log::trace!("In enumerate");
 
@@ -387,6 +390,7 @@ impl BasisNetwork {
         network_contexts: Vec<Arc<Context>>,
         normal_contexts: &mut HashMap<ID, Arc<NormalContext>>,
         normal_contexts_lookup: &mut HashMap<ID, Arc<NormalContext>>,
+        translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<Arc<NormalContext>, Errors> {
         log::trace!("In reduce");
 
@@ -410,7 +414,12 @@ impl BasisNetwork {
                 };
 
                 if let Some(next_data_node) = basis_node.apply(context.clone())? {
-                    Ok(DataNode::from_data_nodes(vec![acc, next_data_node]))
+                    if let Some(translation_context) = &translation_context {
+                        let lock = read_lock!(translation_context);
+                        unimplemented!()
+                    } else {
+                        Ok(DataNode::from_data_nodes(vec![acc, next_data_node]))
+                    }
                 } else {
                     Ok(acc)
                 }
