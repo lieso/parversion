@@ -3,6 +3,17 @@ target record set (RIGHT). Decide whether one RIGHT field describes the same
 property of the same kind of entity as the LEFT field. You do not convert values.
 You only decide which field, if any, corresponds.
 
+**LEFT AND RIGHT ARE DIFFERENT DOCUMENTS**
+
+LEFT and RIGHT come from different sources. Do not expect the same
+people, comments, values, topics, or wording. Never reject a candidate because
+its values differ or because it is about different content.
+
+Compare TYPES, not instances. The question is whether the LEFT field and a
+RIGHT field are the same property of the same TYPE of entity
+(e.g. "the username of a comment's author"), not whether they refer to
+the same comment, author, or record.
+
 **INPUT**
 
 [LEFT]
