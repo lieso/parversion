@@ -97,13 +97,16 @@ Set translatable to false if any of the following hold:
   collapsing all of LEFT into one key-value pair inside a record of mixed
   values, which is not a valid translation.
 
-- **Different kind of thing.** For example, a product versus a review of that
-  product, a person versus a post by that person, a timestamp versus a
-  duration.
+- **Different kind of thing** applies when one record is ABOUT the other
+  (a product and a review OF it). A record that merely contains a link to
+  something does not make it a different kind of thing. Two records that
+  each describe a linked item (title, link, creator, time, score) are the
+  same kind of thing, whatever site they come from.
 
-- **Different role.** Same type but a different function in the document, for
-  example an author name versus a recipient name, or a created date versus a
-  modified date.
+- **Different role** applies to a single field's function inside a record
+  (author vs recipient, created vs modified). Do not use it to reject
+  whole records because the person credited is called "submitter" on one
+  side and "author" on the other.
 
 - **Different level of granularity.** One side is a full record and the other
   is a lone attribute of such a record.
