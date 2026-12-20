@@ -13,7 +13,7 @@ use crate::normal_meta_context::NormalMetaContext;
 pub struct NormalContext {
     pub id: ID,
     pub graph_node: Arc<RwLock<GraphNode>>,
-    pub network: Arc<Network>,
+    pub network: Option<Arc<Network>>,
     pub data_node: Arc<DataNode>,
     pub contexts: Vec<Arc<Context>>,
 }
@@ -91,7 +91,13 @@ impl NormalContext {
 
                 let is_network_boundary = network
                     .as_ref()
-                    .is_none_or(|network| child_context.network.id != network.id);
+                    .is_none_or(|network| {
+                        if let Some(child_network) = &child_context.network {
+                            child_network.id != network.id
+                        } else {
+                            false
+                        }
+                    });
 
                 if is_network_boundary {
                     let mut inner_result: Value = Value::Object(Map::new());
@@ -99,14 +105,14 @@ impl NormalContext {
                     recurse(
                         normal_meta_context,
                         Arc::clone(child),
-                        Some(child_context.network.clone()),
+                        child_context.network.clone(),
                         &mut inner_result,
                     );
 
                     let inner_result_value = inner_result.clone();
 
                     if let Value::Object(ref mut map) = result {
-                        if let Some(existing_object) = map.get_mut(&child_context.network.name) {
+                        if let Some(existing_object) = map.get_mut(&child_context.network.clone().unwrap().name) {
                             if let Value::Array(ref mut arr) = existing_object {
                                 arr.push(inner_result_value.clone());
                             } else {
@@ -116,7 +122,7 @@ impl NormalContext {
                                 ]);
                             }
                         } else {
-                            map.insert(child_context.network.name.clone(), inner_result_value);
+                            map.insert(child_context.network.clone().unwrap().name.clone(), inner_result_value);
                         }
                     }
                 } else {

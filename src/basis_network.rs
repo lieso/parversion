@@ -377,8 +377,6 @@ impl BasisNetwork {
                             };
 
                             if let Some(applied) = basis_node.apply(network_context.clone())? {
-                                // Collect every value from the applied node, ignoring its own keys,
-                                // and file them under the target image key.
                                 let values: Vec<FieldValue> = applied
                                     .fields
                                     .iter()
@@ -394,15 +392,9 @@ impl BasisNetwork {
                         },
                         )?;
 
-                    let network = Arc::new(Network {
-                        id: ID::new(),
-                        name: String::new(),
-                        description: None,
-                    });
-
                     let container_context = Arc::new(NormalContext {
                         id: ID::new(),
-                        network: network.clone(),
+                        network: None,
                         data_node: data_node.into(),
                         graph_node: Arc::clone(&graph_node),
                         contexts: vec![],
@@ -451,7 +443,7 @@ impl BasisNetwork {
 
         let container_context = Arc::new(NormalContext {
             id: ID::new(),
-            network: network.clone(),
+            network: Some(network.clone()),
             data_node: Arc::new(DataNode {
                 id: ID::new(),
                 fields: DataNodeFields::new(),
@@ -492,11 +484,11 @@ impl BasisNetwork {
 
                 let normal_context = Arc::new(NormalContext {
                     id: ID::new(),
-                    network: Arc::new(Network {
+                    network: Some(Arc::new(Network {
                         id: ID::new(),
                         name: network_name,
                         description: None,
-                    }),
+                    })),
                     data_node: Arc::new(data_node.clone()),
                     graph_node: Arc::new(RwLock::new(GraphNode {
                         id: ID::new(),
@@ -664,7 +656,7 @@ impl BasisNetwork {
 
         let normal_context = Arc::new(NormalContext {
             id: ID::new(),
-            network: Arc::new(network),
+            network: Some(Arc::new(network)),
             data_node: Arc::new(data_node.clone()),
             graph_node: Arc::clone(&graph_node),
             contexts: network_contexts.clone(),

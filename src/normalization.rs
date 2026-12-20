@@ -244,11 +244,7 @@ fn build_normalized_graph(
 
     let root_context = Arc::new(NormalContext {
         id: ID::new(),
-        network: Arc::new(Network {
-            id: ID::new(),
-            name: "placeholder".to_string(),
-            description: None,
-        }),
+        network: None,
         graph_node: Arc::clone(&root),
         data_node: Arc::new(DataNode {
             id: ID::new(),
