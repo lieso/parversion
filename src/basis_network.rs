@@ -542,11 +542,62 @@ impl BasisNetwork {
     ) -> Result<Arc<NormalContext>, Errors> {
         log::trace!("In reduce");
 
-        let network = Network {
-            id: ID::new(),
-            name: self.name.clone(),
-            description: Some(self.description.clone()),
+
+
+
+        let network: Network = {
+            if let Some(translation_context) = &translation_context {
+                let lock = read_lock!(translation_context);
+
+                let translation_network: Option<Arc<TranslationNetwork>> = lock.translation_networks
+                    .as_ref()
+                    .ok_or_else(|| Errors::DeficientTranslationContextError(
+                        "Translation networks not provided in translation context".to_string()
+                    ))?
+                    .values()
+                    .find(|item| item.left_lineage == self.lineage)
+                    .cloned();
+
+                if let Some(translation_network) = translation_network {
+
+                    let target_network: Option<Arc<BasisNetwork>> = lock.target
+                        .iter()
+                        .find_map(|normalization_context| {
+                            let inner = read_lock!(normalization_context);
+
+                            inner.basis_networks
+                                .as_ref()?
+                                .values()
+                                .find(|bn| bn.lineage == translation_network.right_lineage)
+                                .cloned()
+                        });
+
+                    if let Some(target_network) = target_network {
+                        log::info!("There is a translation network that maps a reduction network to a basis network");
+
+                        Network {
+                            id: ID::new(),
+                            name: target_network.name.clone(),
+                            description: Some(target_network.description.clone()),
+                        }
+                    } else {
+                        unimplemented!();
+                    }
+                } else {
+                    unimplemented!();
+                }
+            } else {
+                Network {
+                    id: ID::new(),
+                    name: self.name.clone(),
+                    description: Some(self.description.clone()),
+                }
+            }
         };
+
+
+
+
 
         let data_node = network_contexts.iter().try_fold(
             DataNode {
