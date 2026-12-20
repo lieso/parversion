@@ -131,8 +131,6 @@ pub async fn translate<P: Provider, R: Reasoner>(
 
     stage.finish();
 
-    unimplemented!();
-
     Ok(translation_context)
 }
 

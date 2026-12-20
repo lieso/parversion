@@ -275,50 +275,56 @@ impl Document {
         translation_context: Arc<RwLock<TranslationContext>>,
         document_format: &DocumentFormat,
     ) -> Result<Self, Errors> {
-        unimplemented!();
-        //log::trace!("In from_translation");
+        log::trace!("In from_translation");
 
-        //let normalization_contexts = {
-        //    let lock = read_lock!(translation_context);
-        //    lock.target.clone()
-        //};
+        let normalization_contexts = {
+            let lock = read_lock!(translation_context);
+            lock.target.clone()
+        };
 
-        //if normalization_contexts.len() > 1 {
-        //    unimplemented!();
-        //}
+        if normalization_contexts.len() > 1 {
+            unimplemented!();
+        }
 
-        //let normalization_context = normalization_contexts.first().unwrap();
+        let normalization_context = normalization_contexts.first().unwrap();
 
-        //match document_format.format_type {
-        //    DocumentType::Json => {
-        //        let translated = {
-        //            let lock = read_lock!(translation_context);
-        //            lock.translated.clone().unwrap()
-        //        };
-        //        let data =
-        //            Json::from_denormalization(&translated, Arc::clone(normalization_context))?;
+        match document_format.format_type {
+            DocumentType::Json => {
+                let translated = {
+                    let lock = read_lock!(translation_context);
+                    lock.translated.clone()
+                };
 
-        //        let document = Document {
-        //            document_type: DocumentType::Json,
-        //            data,
-        //            metadata: DocumentMetadata {
-        //                url: None,
-        //                date: None,
-        //                name: None,
-        //                description: None,
-        //                semantic_content_types: None,
-        //                lineage: Lineage::new(),
-        //            },
-        //        };
+                if translated.len() > 1 {
+                    unimplemented!();
+                }
 
-        //        Ok(document)
-        //    }
-        //    DocumentType::PlainText => unimplemented!(),
-        //    DocumentType::JavaScript => unimplemented!(),
-        //    DocumentType::Xml => unimplemented!(),
-        //    DocumentType::Html => unimplemented!(),
-        //    DocumentType::Pdf => unimplemented!(),
-        //}
+                let translated = translated.first().unwrap();
+
+                let data =
+                    Json::from_denormalization(&translated, Arc::clone(normalization_context))?;
+
+                let document = Document {
+                    document_type: DocumentType::Json,
+                    data,
+                    metadata: DocumentMetadata {
+                        url: None,
+                        date: None,
+                        name: None,
+                        description: None,
+                        semantic_content_types: None,
+                        lineage: Lineage::new(),
+                    },
+                };
+
+                Ok(document)
+            }
+            DocumentType::PlainText => unimplemented!(),
+            DocumentType::JavaScript => unimplemented!(),
+            DocumentType::Xml => unimplemented!(),
+            DocumentType::Html => unimplemented!(),
+            DocumentType::Pdf => unimplemented!(),
+        }
     }
 }
 
