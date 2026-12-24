@@ -1045,22 +1045,36 @@ impl XPathPredicate {
         })
     }
 
-    // Splits `s` on top-level occurrences of `sep`, i.e. ones that are not
-    // nested inside parentheses (so `and` inside `contains(...)` /
-    // `starts-with(...)` arguments is left alone).
     fn split_top_level<'a>(s: &'a str, sep: &str) -> Vec<&'a str> {
         let mut parts = Vec::new();
-        let mut depth = 0;
+        let mut paren_depth = 0usize;
+        let mut bracket_depth = 0usize;
+        let mut quote = None;
         let mut start = 0;
 
         for (i, c) in s.char_indices() {
+            if let Some(delimiter) = quote {
+                if c == delimiter {
+                    quote = None;
+                }
+                continue;
+            }
+
             match c {
-                '(' => depth += 1,
-                ')' => depth -= 1,
+                '\'' | '"' => quote = Some(c),
+                '(' => paren_depth += 1,
+                ')' => paren_depth = paren_depth.saturating_sub(1),
+                '[' => bracket_depth += 1,
+                ']' => bracket_depth = bracket_depth.saturating_sub(1),
                 _ => {}
             }
 
-            if depth == 0 && s[i..].starts_with(sep) {
+            if quote.is_none()
+                && paren_depth == 0
+                    && bracket_depth == 0
+                    && i >= start
+                    && s[i..].starts_with(sep)
+            {
                 parts.push(s[start..i].trim());
                 start = i + sep.len();
             }
