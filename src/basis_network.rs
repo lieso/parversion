@@ -346,7 +346,7 @@ impl BasisNetwork {
                         .transformations
                         .last()
                         .ok_or_else(|| Errors::UnexpectedError(
-                                "Target basis node has no transformations".to_string(),
+                            "Target basis node has no transformations".to_string(),
                         ))?
                         .image
                         .clone();
@@ -397,7 +397,7 @@ impl BasisNetwork {
                         network: None,
                         data_node: data_node.into(),
                         graph_node: Arc::clone(&graph_node),
-                        contexts: vec![],
+                        contexts: network_contexts.clone(),
                     });
 
                     normal_contexts.insert(container_context.id.clone(), Arc::clone(&container_context));
