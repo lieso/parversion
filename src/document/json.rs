@@ -481,7 +481,8 @@ impl Json {
 
         log::debug!("data: {}", data);
 
-        unimplemented!()
+
+        Ok(data)
     }
 
     pub fn from_meta_context(
