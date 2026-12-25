@@ -256,8 +256,217 @@ impl Json {
         normalization_context: Arc<RwLock<NormalizationContext>>,
         translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<String, Errors> {
-        log::trace!("In from_denormalization");
+        fn recurse(
+            nmc: &NormalMetaContext,
+            nc: &Arc<RwLock<NormalizationContext>>,
+            tc: Option<&Arc<RwLock<TranslationContext>>>,
+            graph: &Graph,
+            network: Option<Arc<Network>>,
+            result: &mut Value,
+        ) -> Result<(), Errors> {
+            let (graph_id, children) = {
+                let node = read_lock!(graph);
+                (node.id.clone(), node.children.clone())
+            };
 
+
+
+
+            if let Some(normal_context) = nmc.contexts_lookup.get(&graph_id) {
+                for source_context in &normal_context.contexts {
+                    let canonical_context = if let Some(tc) = tc {
+                        let sources = read_lock!(tc).source.clone();
+
+                        let mut source_basis_node = None;
+
+                        for source in sources {
+                            let source = read_lock!(source);
+                            let lookup = source.context_basis_node.as_ref().ok_or_else(|| {
+                                Errors::DeficientNormalizationContextError(
+                                    "'context_basis_node' not provided in source normalization context"
+                                    .to_string(),
+                                )
+                            })?;
+
+                            if let Some(node) = lookup.get(&source_context.id) {
+                                source_basis_node = Some(Arc::clone(node));
+                                break;
+                            }
+                        }
+
+                        let Some(source_basis_node) = source_basis_node else {
+                            continue;
+                        };
+
+                        let target_lineage = {
+                            let translation = read_lock!(tc);
+                            let nodes = translation.translation_nodes.as_ref().ok_or_else(|| {
+                                Errors::DeficientTranslationContextError(
+                                    "translation nodes not provided in translation context".to_string(),
+                                )
+                            })?;
+
+                            nodes
+                                .values()
+                                .find(|node| node.left_lineage == source_basis_node.lineage)
+                                .map(|node| node.right_lineage.clone())
+                        };
+
+                        let Some(target_lineage) = target_lineage else {
+                            continue;
+                        };
+
+                        let target_context = {
+                            let target = read_lock!(nc);
+                            let nodes = target.basis_nodes.as_ref().ok_or_else(|| {
+                                Errors::DeficientNormalizationContextError(
+                                    "basis nodes not provided in normalization context".to_string(),
+                                )
+                            })?;
+                            let contexts = target.basis_node_contexts.as_ref().ok_or_else(|| {
+                                Errors::DeficientNormalizationContextError(
+                                    "basis node contexts not provided in normalization context"
+                                    .to_string(),
+                                )
+                            })?;
+
+                            nodes
+                                .values()
+                                .find(|node| node.lineage == target_lineage)
+                                .and_then(|node| contexts.get(&node.id))
+                                .and_then(|contexts| contexts.first())
+                                .cloned()
+                        };
+
+                        let Some(target_context) = target_context else {
+                            continue;
+                        };
+
+                        target_context
+                    } else {
+                        Arc::clone(source_context)
+                    };
+
+                    let basis_node = {
+                        let normalization = read_lock!(nc);
+                        let lookup = normalization.context_basis_node.as_ref().ok_or_else(|| {
+                            Errors::DeficientNormalizationContextError(
+                                "'context_basis_node' not provided in normalization context"
+                                .to_string(),
+                            )
+                        })?;
+
+                        lookup.get(&canonical_context.id).cloned()
+                    };
+
+                    let Some(basis_node) = basis_node else {
+                        log::warn!(
+                            "No basis node for canonical context {:?}",
+                            canonical_context.id
+                        );
+                        continue;
+                    };
+
+                    let transformed = basis_node
+                        .transformations
+                        .iter()
+                        .map(|transformation| {
+                            transformation
+                                .inverse_transform(Arc::clone(&normal_context.data_node))
+                        })
+                        .collect::<Result<Vec<DataNode>, Errors>>()?;
+
+                    let denormalized = DataNode::from_data_nodes(transformed);
+
+                    let json_nodes: Vec<JsonNode> = denormalized.to_json_nodes();
+
+                    for json_node in json_nodes {
+                        let json = json_node.json;
+                        let value = json.value;
+
+                        if let Value::Object(ref mut map) = result {
+                            match map.get_mut(&json.key) {
+                                Some(Value::Array(arr)) => {
+                                    arr.push(value);
+                                }
+                                Some(existing) => {
+                                    let existing_value = existing.clone();
+                                    *existing = json!(vec![existing_value, value]);
+                                }
+                                None => {
+                                    map.insert(json.key, value);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+
+
+
+            for child in &children {
+                let child_context = nmc
+                    .contexts_lookup
+                    .get(&read_lock!(child).id)
+                    .unwrap();
+
+                let is_network_boundary = network
+                    .as_ref()
+                    .is_none_or(|network| {
+                        if let Some(child_network) = &child_context.network {
+                            child_network.id != network.id
+                        } else {
+                            false
+                        }
+                    });
+
+                if is_network_boundary {
+                    let mut inner_result: Value = Value::Object(Map::new());
+
+                    recurse(nmc, nc, tc, child, child_context.network.clone(), &mut inner_result)?;
+
+                    let inner_result_value = inner_result.clone();
+
+                    if let Value::Object(ref mut map) = result {
+                        if let Some(existing_object) = map.get_mut(&child_context.network.clone().unwrap().name) {
+                            if let Value::Array(ref mut arr) = existing_object {
+                                arr.push(inner_result_value.clone());
+                            } else {
+                                *existing_object = json!(vec![
+                                    existing_object.clone(),
+                                    inner_result_value.clone()
+                                ]);
+                            }
+                        } else {
+                            map.insert(child_context.network.clone().unwrap().name.clone(), inner_result_value);
+                        }
+                    }
+                } else {
+                    recurse(nmc, nc, tc, child, network.clone(), result)?;
+                }
+
+                
+            }
+
+            Ok(())
+        }
+
+        let mut result = Value::Object(Map::new());
+
+        recurse(
+            normal_meta_context,
+            &normalization_context,
+            translation_context.as_ref(),
+            &normal_meta_context.graph_root,
+            None,
+            &mut result,
+        )?;
+
+        let data = serde_json::to_string_pretty(&result).expect("Could not make a JSON string");
+
+
+        log::debug!("data: {}", data);
 
         unimplemented!()
     }

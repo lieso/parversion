@@ -390,7 +390,7 @@ impl BasisNetwork {
 
                             Ok(acc)
                         },
-                        )?;
+                    )?;
 
                     let container_context = Arc::new(NormalContext {
                         id: ID::new(),
