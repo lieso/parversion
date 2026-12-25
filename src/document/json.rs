@@ -3,16 +3,15 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, RwLock};
 
-use crate::basis_network::{BasisNetwork, NetworkShape};
+use crate::basis_node::BasisNode;
 use crate::context::Context;
-use crate::data_node::{DataNode, DataNodeFields};
+use crate::data_node::DataNode;
 use crate::document::{Document, DocumentMetadata, DocumentType};
 use crate::document_node::{DocumentNode, DocumentNodeData};
 use crate::graph_node::{Graph, GraphNode};
 use crate::json_node::JsonNode;
 use crate::meta_context::MetaContext;
 use crate::network::Network;
-use crate::normal_context::NormalContext;
 use crate::normal_meta_context::NormalMetaContext;
 use crate::prelude::*;
 
@@ -257,34 +256,232 @@ impl Json {
         normalization_context: Arc<RwLock<NormalizationContext>>,
         translation_context: Option<Arc<RwLock<TranslationContext>>>,
     ) -> Result<String, Errors> {
-        log::trace!("In from_denormalization");
+        fn recurse(
+            nmc: &NormalMetaContext,
+            nc: &Arc<RwLock<NormalizationContext>>,
+            tc: Option<&Arc<RwLock<TranslationContext>>>,
+            graph: &Graph,
+            network: Option<Arc<Network>>,
+            result: &mut Value,
+        ) -> Result<(), Errors> {
+            let (graph_id, children) = {
+                let node = read_lock!(graph);
+                (node.id.clone(), node.children.clone())
+            };
 
-        let denormalizer = Denormalizer {
-            normal_meta_context,
-            layout: TargetLayout::new(normalization_context)?,
-            translation_context,
-        };
 
-        // Fields that sit outside of every network instance have no place in the target document
-        let mut orphan_fields = DataNodeFields::new();
-        let mut instances: Vec<(Arc<BasisNetwork>, Map<String, Value>)> = Vec::new();
 
-        denormalizer.collect(
-            &normal_meta_context.graph_root,
-            &mut orphan_fields,
-            &mut instances,
-        )?;
 
-        let mut result: Map<String, Value> = Map::new();
+            if let Some(normal_context) = nmc.contexts_lookup.get(&graph_id) {
+                for source_context in &normal_context.contexts {
+                    let Some(canonical_context) = canonical_context(source_context, nc, tc)? else {
+                        continue;
+                    };
 
-        for (network, object) in instances {
-            denormalizer.layout.place(None, &network, object, &mut result);
+                    let meta_context = {
+                        let lock = read_lock!(nc);
+                        lock.meta_context
+                            .clone()
+                            .ok_or(Errors::DeficientNormalizationContextError(
+                                "Meta context not provided in normalization context".to_string(),
+                            ))?
+                    };
+
+                    let ancestor = ancestor_network(
+                        &canonical_context,
+                        &meta_context,
+                    );
+
+                    let basis_node = {
+                        let normalization = read_lock!(nc);
+                        let lookup = normalization.context_basis_node.as_ref().ok_or_else(|| {
+                            Errors::DeficientNormalizationContextError(
+                                "'context_basis_node' not provided in normalization context"
+                                .to_string(),
+                            )
+                        })?;
+
+                        lookup.get(&canonical_context.id).cloned()
+                    };
+
+                    let Some(basis_node) = basis_node else {
+                        log::warn!(
+                            "No basis node for canonical context {:?}",
+                            canonical_context.id
+                        );
+                        continue;
+                    };
+
+                    let transformed = basis_node
+                        .transformations
+                        .iter()
+                        .map(|transformation| {
+                            transformation
+                                .inverse_transform(Arc::clone(&normal_context.data_node))
+                        })
+                        .collect::<Result<Vec<DataNode>, Errors>>()?;
+
+                    let denormalized = DataNode::from_data_nodes(transformed);
+
+                    let json_nodes: Vec<JsonNode> = denormalized.to_json_nodes();
+
+                    if network.as_ref().is_some_and(|n| {
+                        if let Some(ref ancestor) = ancestor.clone() {
+                            n.id == ancestor.id
+                        } else {
+                            false
+                        }
+                    }) {
+                        for json_node in json_nodes {
+                            let json = json_node.json;
+                            let value = json.value;
+
+                            if let Value::Object(ref mut map) = result {
+                                match map.get_mut(&json.key) {
+                                    Some(Value::Array(arr)) => {
+                                        arr.push(value);
+                                    }
+                                    Some(existing) => {
+                                        let existing_value = existing.clone();
+                                        *existing = json!(vec![existing_value, value]);
+                                    }
+                                    None => {
+                                        map.insert(json.key, value);
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        for json_node in json_nodes {
+                            let json = json_node.json;
+                            let value = json.value;
+
+                            let key = {
+                                if let Some(ref ancestor) = ancestor {
+                                    ancestor.name.clone()
+                                } else {
+                                    json.key.clone()
+                                }
+                            };
+
+                            if let Value::Object(map) = result {
+                                let inner = map
+                                    .entry(key)
+                                    .or_insert_with(|| Value::Object(Map::new()))
+                                    .as_object_mut()
+                                    .expect("Expected an object at the network key");
+
+                                match inner.get_mut(&json.key) {
+                                    Some(Value::Array(arr)) => arr.push(value),
+                                    Some(existing) => {
+                                        let previous = existing.take();
+                                        *existing = json!([previous, value]);
+                                    }
+                                    None => {
+                                        inner.insert(json.key, value);
+                                    }
+                                }
+                            }
+                        }
+
+
+                    }
+                }
+            }
+
+
+
+
+            for child in &children {
+                let child_context = nmc
+                    .contexts_lookup
+                    .get(&read_lock!(child).id)
+                    .unwrap();
+
+                log::debug!("*****************************************************************************************************");
+                log::debug!("{}", child_context.contexts.len());
+
+                let mut next_network = child_context.network.clone();
+
+                for context in &child_context.contexts {
+                    if let Some(canonical_context) = canonical_context(context, nc, tc)? {
+
+                        let meta_context = {
+                            let lock = read_lock!(nc);
+                            lock.meta_context
+                                .clone()
+                                .ok_or(Errors::DeficientNormalizationContextError(
+                                    "Meta context not provided in normalization context".to_string(),
+                                ))?
+                        };
+
+                        let an_net = ancestor_network(
+                            &canonical_context,
+                            &meta_context,
+                        );
+
+                        //next_network = an_net.clone();
+                    }
+                }
+
+                let is_network_boundary = network
+                    .as_ref()
+                    .is_none_or(|network| {
+                        if let Some(child_network) = &child_context.network {
+                            child_network.id != network.id
+                        } else {
+                            false
+                        }
+                    });
+
+                if is_network_boundary {
+                    let mut inner_result: Value = Value::Object(Map::new());
+
+                    recurse(nmc, nc, tc, child, child_context.network.clone(), &mut inner_result)?;
+
+                    let inner_result_value = inner_result.clone();
+
+                    if let Value::Object(ref mut map) = result {
+                        if let Some(existing_object) = map.get_mut(&child_context.network.clone().unwrap().name) {
+                            if let Value::Array(ref mut arr) = existing_object {
+                                arr.push(inner_result_value.clone());
+                            } else {
+                                *existing_object = json!(vec![
+                                    existing_object.clone(),
+                                    inner_result_value.clone()
+                                ]);
+                            }
+                        } else {
+                            map.insert(child_context.network.clone().unwrap().name.clone(), inner_result_value);
+                        }
+                    }
+                } else {
+                    recurse(nmc, nc, tc, child, network.clone(), result)?;
+                }
+
+                
+            }
+
+            Ok(())
         }
 
-        let data = serde_json::to_string_pretty(&Value::Object(result))
-            .expect("Could not make a JSON string");
+        let mut result = Value::Object(Map::new());
 
-        Ok(data)
+        recurse(
+            normal_meta_context,
+            &normalization_context,
+            translation_context.as_ref(),
+            &normal_meta_context.graph_root,
+            None,
+            &mut result,
+        )?;
+
+        let data = serde_json::to_string_pretty(&result).expect("Could not make a JSON string");
+
+
+        log::debug!("data: {}", data);
+
+        unimplemented!()
     }
 
     pub fn from_meta_context(
@@ -554,419 +751,4 @@ fn ancestor_network(
     }
 
     None
-}
-
-/// One ancestor of a context in the target document
-struct TargetStep {
-    id: GraphNodeID,
-    /// Object key of the node, empty for anonymous containers
-    name: String,
-    /// Whether the node is an element of an array rather than a plain nested object
-    is_array: bool,
-}
-
-/// Where instances of a target network sit relative to the enclosing instance (or the
-/// document root when `parent` is None)
-#[derive(PartialEq)]
-struct Placement {
-    parent: Option<BasisNetworkID>,
-    path: Vec<(String, bool)>,
-}
-
-/// The shape of the target document, in terms of its basis networks and basis nodes.
-/// Denormalization uses this to lay translated data out like the target document.
-struct TargetLayout {
-    networks: Vec<Arc<BasisNetwork>>,
-    /// Object keys leading from the root of a network instance to the field of a basis node
-    field_paths: HashMap<BasisNodeID, Vec<String>>,
-    placements: HashMap<BasisNetworkID, Vec<Placement>>,
-}
-
-impl TargetLayout {
-    fn new(normalization_context: Arc<RwLock<NormalizationContext>>) -> Result<Self, Errors> {
-        let lock = read_lock!(normalization_context);
-
-        let deficient =
-            |what: &str| Errors::DeficientNormalizationContextError(format!("{} not provided in normalization context", what));
-
-        let meta_context = lock.meta_context.as_ref().ok_or_else(|| deficient("Meta context"))?;
-        let normalized = lock.normalized.as_ref().ok_or_else(|| deficient("Normalized graph"))?;
-        let context_basis_node = lock
-            .context_basis_node
-            .as_ref()
-            .ok_or_else(|| deficient("'context_basis_node'"))?;
-        let networks: Vec<Arc<BasisNetwork>> = lock
-            .basis_networks
-            .as_ref()
-            .ok_or_else(|| deficient("Basis networks"))?
-            .values()
-            .filter(|network| network.shape == NetworkShape::Reduction)
-            .cloned()
-            .collect();
-
-        let name_of = |graph: &Graph| -> String {
-            meta_context
-                .contexts_lookup
-                .get(&read_lock!(graph).id)
-                .map(|context| read_lock!(context.document_node).get_network_name())
-                .unwrap_or_default()
-        };
-
-        // Arrays of objects are anonymous containers holding one named node per element.
-        // The only other anonymous container is a multi-key root object, whose children
-        // all have distinct names.
-        let to_step = |graph: &Graph| -> TargetStep {
-            let name = name_of(graph);
-            let parent = read_lock!(graph).parents.first().cloned();
-
-            let is_array = !name.is_empty()
-                && parent.is_some_and(|parent| {
-                    let parent_lock = read_lock!(parent);
-
-                    name_of(&parent).is_empty()
-                        && (!parent_lock.parents.is_empty()
-                            || parent_lock.children.iter().all(|child| name_of(child) == name))
-                });
-
-            TargetStep {
-                id: read_lock!(graph).id.clone(),
-                name,
-                is_array,
-            }
-        };
-
-        let ancestors = |graph: &Graph| -> Vec<TargetStep> {
-            let mut steps = Vec::new();
-            let mut current = read_lock!(graph).parents.first().cloned();
-
-            while let Some(node) = current {
-                steps.push(to_step(&node));
-                current = read_lock!(node).parents.first().cloned();
-            }
-
-            steps.reverse();
-            steps
-        };
-
-        // Each instance of a network in the target document: its network, the ancestors of
-        // each of its fields, and how many of those ancestors are shared by all fields.
-        // The deepest shared ancestor is the root of the instance.
-        let mut instances: Vec<(Arc<BasisNetwork>, Vec<(BasisNodeID, Vec<TargetStep>)>, usize)> =
-            Vec::new();
-
-        for normal_context in normalized.contexts.values() {
-            let members: Vec<(BasisNodeID, Vec<TargetStep>)> = normal_context
-                .contexts
-                .iter()
-                .filter_map(|context| {
-                    let basis_node = context_basis_node.get(&context.id)?;
-                    Some((basis_node.id.clone(), ancestors(&context.graph_node)))
-                })
-                .collect();
-
-            let Some((first_basis_node_id, first_steps)) = members.first() else {
-                continue;
-            };
-
-            let Some(network) = networks.iter().find(|network| {
-                network
-                    .basis_nodes
-                    .iter()
-                    .any(|basis_node| basis_node.id == *first_basis_node_id)
-            }) else {
-                continue;
-            };
-
-            let depth = (0..first_steps.len())
-                .take_while(|&index| {
-                    members.iter().all(|(_, steps)| {
-                        steps.get(index).is_some_and(|step| step.id == first_steps[index].id)
-                    })
-                })
-                .count();
-
-            if depth > 0 {
-                instances.push((Arc::clone(network), members, depth));
-            }
-        }
-
-        // An instance with few fields can have a root that is deeper than it should be, so
-        // instances with more fields take precedence.
-        instances.sort_by_key(|(_, members, _)| std::cmp::Reverse(members.len()));
-
-        let mut field_paths: HashMap<BasisNodeID, Vec<String>> = HashMap::new();
-        let mut roots: HashMap<GraphNodeID, BasisNetworkID> = HashMap::new();
-
-        for (network, members, depth) in &instances {
-            roots
-                .entry(members[0].1[depth - 1].id.clone())
-                .or_insert_with(|| network.id.clone());
-
-            for (basis_node_id, steps) in members {
-                field_paths.entry(basis_node_id.clone()).or_insert_with(|| {
-                    steps[*depth..]
-                        .iter()
-                        .filter(|step| !step.name.is_empty())
-                        .map(|step| step.name.clone())
-                        .collect()
-                });
-            }
-        }
-
-        let mut placements: HashMap<BasisNetworkID, Vec<Placement>> = HashMap::new();
-
-        for (network, members, depth) in &instances {
-            let mut parent: Option<BasisNetworkID> = None;
-            let mut path: Vec<(String, bool)> = Vec::new();
-
-            for (index, step) in members[0].1[..*depth].iter().enumerate().rev() {
-                if index + 1 < *depth {
-                    if let Some(parent_network_id) = roots.get(&step.id) {
-                        parent = Some(parent_network_id.clone());
-                        break;
-                    }
-                }
-
-                if !step.name.is_empty() {
-                    path.push((step.name.clone(), step.is_array));
-                }
-            }
-
-            path.reverse();
-
-            let placement = Placement { parent, path };
-            let network_placements = placements.entry(network.id.clone()).or_default();
-
-            if !network_placements.contains(&placement) {
-                network_placements.push(placement);
-            }
-        }
-
-        Ok(TargetLayout {
-            networks,
-            field_paths,
-            placements,
-        })
-    }
-
-    /// Puts an instance of a network into the object of its enclosing instance, or into the
-    /// document root if there isn't one
-    fn place(
-        &self,
-        parent: Option<&BasisNetworkID>,
-        network: &BasisNetwork,
-        instance: Map<String, Value>,
-        object: &mut Map<String, Value>,
-    ) {
-        let placements = self.placements.get(&network.id);
-
-        let placement = placements.and_then(|placements| {
-            placements
-                .iter()
-                .find(|placement| placement.parent.as_ref() == parent)
-                .or_else(|| placements.first())
-        });
-
-        let Some(placement) = placement else {
-            log::warn!("Network {:?} has no place in the target document", network.name);
-            return;
-        };
-
-        let Some(((name, is_array), intermediate)) = placement.path.split_last() else {
-            // The instance is the enclosing object itself
-            object.extend(instance);
-            return;
-        };
-
-        let object = descend(object, intermediate.iter().map(|(name, _)| name));
-        let instance = Value::Object(instance);
-
-        match object.get_mut(name) {
-            Some(Value::Array(array)) => array.push(instance),
-            Some(existing) => {
-                let existing_value = existing.take();
-                *existing = Value::Array(vec![existing_value, instance]);
-            }
-            None if *is_array => {
-                object.insert(name.clone(), Value::Array(vec![instance]));
-            }
-            None => {
-                object.insert(name.clone(), instance);
-            }
-        }
-    }
-}
-
-struct Denormalizer<'a> {
-    normal_meta_context: &'a NormalMetaContext,
-    layout: TargetLayout,
-    translation_context: Option<Arc<RwLock<TranslationContext>>>,
-}
-
-impl Denormalizer<'_> {
-    /// Walks the children of a node of the translated graph. Contexts without a network
-    /// contribute their fields to the enclosing instance. Contexts with a network are
-    /// instances of their own, which get built and handed back for placement.
-    fn collect(
-        &self,
-        graph_node: &Graph,
-        fields: &mut DataNodeFields,
-        instances: &mut Vec<(Arc<BasisNetwork>, Map<String, Value>)>,
-    ) -> Result<(), Errors> {
-        let children = read_lock!(graph_node).children.clone();
-
-        for child in &children {
-            let normal_context = self
-                .normal_meta_context
-                .contexts_lookup
-                .get(&read_lock!(child).id);
-
-            let Some(normal_context) = normal_context.filter(|nc| nc.network.is_some()) else {
-                if let Some(normal_context) = normal_context {
-                    fields.extend(normal_context.data_node.fields.clone());
-                }
-
-                self.collect(child, fields, instances)?;
-                continue;
-            };
-
-            let Some(network) = self.target_network(normal_context) else {
-                log::warn!(
-                    "No target network for translated context {:?}",
-                    normal_context.id.to_string()
-                );
-                continue;
-            };
-
-            let mut instance_fields = normal_context.data_node.fields.clone();
-            let mut nested: Vec<(Arc<BasisNetwork>, Map<String, Value>)> = Vec::new();
-
-            self.collect(child, &mut instance_fields, &mut nested)?;
-
-            let mut object = self.denormalize_fields(&network, instance_fields)?;
-
-            for (nested_network, nested_object) in nested {
-                self.layout
-                    .place(Some(&network.id), &nested_network, nested_object, &mut object);
-            }
-
-            instances.push((network, object));
-        }
-
-        Ok(())
-    }
-
-    /// Turns the normalized fields of an instance back into the fields of the target
-    /// document, by inverting the transformations of the target network's basis nodes
-    fn denormalize_fields(
-        &self,
-        network: &BasisNetwork,
-        fields: DataNodeFields,
-    ) -> Result<Map<String, Value>, Errors> {
-        let data_node = Arc::new(DataNode::new(fields, String::new()));
-        let mut object: Map<String, Value> = Map::new();
-
-        for basis_node in &network.basis_nodes {
-            let path = self.layout.field_paths.get(&basis_node.id);
-
-            for transformation in &basis_node.transformations {
-                let denormalized = transformation.inverse_transform(Arc::clone(&data_node))?;
-
-                let mut values: Vec<Value> = denormalized
-                    .fields
-                    .get(&transformation.field)
-                    .into_iter()
-                    .map(|value| value.to_json_value())
-                    .collect();
-
-                // The target document holds a single value per field
-                let value = match values.len() {
-                    0 => continue,
-                    1 => values.remove(0),
-                    _ if values.iter().all(Value::is_string) => Value::String(
-                        values
-                            .iter()
-                            .filter_map(Value::as_str)
-                            .collect::<Vec<&str>>()
-                            .join("\n"),
-                    ),
-                    _ => Value::Array(values),
-                };
-
-                descend(&mut object, path.into_iter().flatten())
-                    .insert(transformation.field.clone(), value);
-            }
-        }
-
-        Ok(object)
-    }
-
-    /// The target network that the network of a translated context was translated to
-    fn target_network(&self, normal_context: &NormalContext) -> Option<Arc<BasisNetwork>> {
-        let by_translation = self.translation_context.as_ref().and_then(|translation_context| {
-            let lock = read_lock!(translation_context);
-
-            let source_network: Arc<BasisNetwork> =
-                normal_context.contexts.iter().find_map(|context| {
-                    lock.source.iter().find_map(|source| {
-                        let source_lock = read_lock!(source);
-                        let basis_node = source_lock.context_basis_node.as_ref()?.get(&context.id)?;
-                        let network = source_lock
-                            .basis_networks
-                            .as_ref()?
-                            .values()
-                            .find(|network| {
-                                network.basis_nodes.iter().any(|node| node.id == basis_node.id)
-                            })
-                            .cloned();
-                        network
-                    })
-                })?;
-
-            let right_lineage = lock
-                .translation_networks
-                .as_ref()?
-                .values()
-                .find(|translation_network| translation_network.left_lineage == source_network.lineage)
-                .map(|translation_network| translation_network.right_lineage.clone())?;
-
-            self.layout
-                .networks
-                .iter()
-                .find(|network| network.lineage == right_lineage)
-                .cloned()
-        });
-
-        by_translation.or_else(|| {
-            let name = &normal_context.network.as_ref()?.name;
-
-            self.layout
-                .networks
-                .iter()
-                .find(|network| network.name == *name)
-                .cloned()
-        })
-    }
-}
-
-/// Follows a path of keys through nested objects, creating them as needed
-fn descend<'a, 'b>(
-    object: &'a mut Map<String, Value>,
-    path: impl IntoIterator<Item = &'b String>,
-) -> &'a mut Map<String, Value> {
-    let mut current = object;
-
-    for name in path {
-        let slot = current
-            .entry(name.clone())
-            .or_insert_with(|| Value::Object(Map::new()));
-
-        if !slot.is_object() {
-            *slot = Value::Object(Map::new());
-        }
-
-        current = slot.as_object_mut().expect("Slot should be a JSON object");
-    }
-
-    current
 }
