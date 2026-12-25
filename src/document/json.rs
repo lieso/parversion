@@ -274,78 +274,23 @@ impl Json {
 
             if let Some(normal_context) = nmc.contexts_lookup.get(&graph_id) {
                 for source_context in &normal_context.contexts {
-                    let canonical_context = if let Some(tc) = tc {
-                        let sources = read_lock!(tc).source.clone();
-
-                        let mut source_basis_node = None;
-
-                        for source in sources {
-                            let source = read_lock!(source);
-                            let lookup = source.context_basis_node.as_ref().ok_or_else(|| {
-                                Errors::DeficientNormalizationContextError(
-                                    "'context_basis_node' not provided in source normalization context"
-                                    .to_string(),
-                                )
-                            })?;
-
-                            if let Some(node) = lookup.get(&source_context.id) {
-                                source_basis_node = Some(Arc::clone(node));
-                                break;
-                            }
-                        }
-
-                        let Some(source_basis_node) = source_basis_node else {
-                            continue;
-                        };
-
-                        let target_lineage = {
-                            let translation = read_lock!(tc);
-                            let nodes = translation.translation_nodes.as_ref().ok_or_else(|| {
-                                Errors::DeficientTranslationContextError(
-                                    "translation nodes not provided in translation context".to_string(),
-                                )
-                            })?;
-
-                            nodes
-                                .values()
-                                .find(|node| node.left_lineage == source_basis_node.lineage)
-                                .map(|node| node.right_lineage.clone())
-                        };
-
-                        let Some(target_lineage) = target_lineage else {
-                            continue;
-                        };
-
-                        let target_context = {
-                            let target = read_lock!(nc);
-                            let nodes = target.basis_nodes.as_ref().ok_or_else(|| {
-                                Errors::DeficientNormalizationContextError(
-                                    "basis nodes not provided in normalization context".to_string(),
-                                )
-                            })?;
-                            let contexts = target.basis_node_contexts.as_ref().ok_or_else(|| {
-                                Errors::DeficientNormalizationContextError(
-                                    "basis node contexts not provided in normalization context"
-                                    .to_string(),
-                                )
-                            })?;
-
-                            nodes
-                                .values()
-                                .find(|node| node.lineage == target_lineage)
-                                .and_then(|node| contexts.get(&node.id))
-                                .and_then(|contexts| contexts.first())
-                                .cloned()
-                        };
-
-                        let Some(target_context) = target_context else {
-                            continue;
-                        };
-
-                        target_context
-                    } else {
-                        Arc::clone(source_context)
+                    let Some(canonical_context) = canonical_context(source_context, nc, tc)? else {
+                        continue;
                     };
+
+                    let meta_context = {
+                        let lock = read_lock!(nc);
+                        lock.meta_context
+                            .clone()
+                            .ok_or(Errors::DeficientNormalizationContextError(
+                                "Meta context not provided in normalization context".to_string(),
+                            ))?
+                    };
+
+                    let ancestor = ancestor_network(
+                        &canonical_context,
+                        &meta_context,
+                    );
 
                     let basis_node = {
                         let normalization = read_lock!(nc);
@@ -380,24 +325,66 @@ impl Json {
 
                     let json_nodes: Vec<JsonNode> = denormalized.to_json_nodes();
 
-                    for json_node in json_nodes {
-                        let json = json_node.json;
-                        let value = json.value;
+                    if network.as_ref().is_some_and(|n| {
+                        if let Some(ref ancestor) = ancestor.clone() {
+                            n.id == ancestor.id
+                        } else {
+                            false
+                        }
+                    }) {
+                        for json_node in json_nodes {
+                            let json = json_node.json;
+                            let value = json.value;
 
-                        if let Value::Object(ref mut map) = result {
-                            match map.get_mut(&json.key) {
-                                Some(Value::Array(arr)) => {
-                                    arr.push(value);
-                                }
-                                Some(existing) => {
-                                    let existing_value = existing.clone();
-                                    *existing = json!(vec![existing_value, value]);
-                                }
-                                None => {
-                                    map.insert(json.key, value);
+                            if let Value::Object(ref mut map) = result {
+                                match map.get_mut(&json.key) {
+                                    Some(Value::Array(arr)) => {
+                                        arr.push(value);
+                                    }
+                                    Some(existing) => {
+                                        let existing_value = existing.clone();
+                                        *existing = json!(vec![existing_value, value]);
+                                    }
+                                    None => {
+                                        map.insert(json.key, value);
+                                    }
                                 }
                             }
                         }
+                    } else {
+                        for json_node in json_nodes {
+                            let json = json_node.json;
+                            let value = json.value;
+
+                            let key = {
+                                if let Some(ref ancestor) = ancestor {
+                                    ancestor.name.clone()
+                                } else {
+                                    json.key.clone()
+                                }
+                            };
+
+                            if let Value::Object(map) = result {
+                                let inner = map
+                                    .entry(key)
+                                    .or_insert_with(|| Value::Object(Map::new()))
+                                    .as_object_mut()
+                                    .expect("Expected an object at the network key");
+
+                                match inner.get_mut(&json.key) {
+                                    Some(Value::Array(arr)) => arr.push(value),
+                                    Some(existing) => {
+                                        let previous = existing.take();
+                                        *existing = json!([previous, value]);
+                                    }
+                                    None => {
+                                        inner.insert(json.key, value);
+                                    }
+                                }
+                            }
+                        }
+
+
                     }
                 }
             }
@@ -410,6 +397,32 @@ impl Json {
                     .contexts_lookup
                     .get(&read_lock!(child).id)
                     .unwrap();
+
+                log::debug!("*****************************************************************************************************");
+                log::debug!("{}", child_context.contexts.len());
+
+                let mut next_network = child_context.network.clone();
+
+                for context in &child_context.contexts {
+                    if let Some(canonical_context) = canonical_context(context, nc, tc)? {
+
+                        let meta_context = {
+                            let lock = read_lock!(nc);
+                            lock.meta_context
+                                .clone()
+                                .ok_or(Errors::DeficientNormalizationContextError(
+                                    "Meta context not provided in normalization context".to_string(),
+                                ))?
+                        };
+
+                        let an_net = ancestor_network(
+                            &canonical_context,
+                            &meta_context,
+                        );
+
+                        //next_network = an_net.clone();
+                    }
+                }
 
                 let is_network_boundary = network
                     .as_ref()
@@ -631,4 +644,111 @@ impl Json {
             )),
         }
     }
+}
+
+fn canonical_context(
+    source_context: &Arc<Context>,
+    nc: &Arc<RwLock<NormalizationContext>>,
+    tc: Option<&Arc<RwLock<TranslationContext>>>,
+) -> Result<Option<Arc<Context>>, Errors> {
+    let Some(tc) = tc else {
+        return Ok(Some(Arc::clone(source_context)));
+    };
+
+    let sources = read_lock!(tc).source.clone();
+    let mut source_basis_node = None;
+
+    for source in sources {
+        let source = read_lock!(source);
+        let lookup = source.context_basis_node.as_ref().ok_or_else(|| {
+            Errors::DeficientNormalizationContextError(
+                "'context_basis_node' not provided in source normalization context".to_string(),
+            )
+        })?;
+
+        if let Some(node) = lookup.get(&source_context.id) {
+            source_basis_node = Some(Arc::clone(node));
+            break;
+        }
+    }
+
+    let Some(source_basis_node) = source_basis_node else {
+        return Ok(None);
+    };
+
+    let target_lineage = {
+        let translation = read_lock!(tc);
+        let nodes = translation.translation_nodes.as_ref().ok_or_else(|| {
+            Errors::DeficientTranslationContextError(
+                "translation nodes not provided in translation context".to_string(),
+            )
+        })?;
+
+        nodes
+            .values()
+            .find(|node| node.left_lineage == source_basis_node.lineage)
+            .map(|node| node.right_lineage.clone())
+    };
+
+    let Some(target_lineage) = target_lineage else {
+        return Ok(None);
+    };
+
+    let target_context = {
+        let target = read_lock!(nc);
+        let nodes = target.basis_nodes.as_ref().ok_or_else(|| {
+            Errors::DeficientNormalizationContextError(
+                "basis nodes not provided in normalization context".to_string(),
+            )
+        })?;
+        let contexts = target.basis_node_contexts.as_ref().ok_or_else(|| {
+            Errors::DeficientNormalizationContextError(
+                "basis node contexts not provided in normalization context".to_string(),
+            )
+        })?;
+
+        nodes
+            .values()
+            .find(|node| node.lineage == target_lineage)
+            .and_then(|node| contexts.get(&node.id))
+            .and_then(|contexts| contexts.first())
+            .cloned()
+    };
+
+    Ok(target_context)
+}
+
+fn ancestor_network(
+    context: &Arc<Context>,
+    meta: &MetaContext,
+) -> Option<Arc<Network>> {
+    use std::collections::{HashSet, VecDeque};
+
+    let mut queue: VecDeque<Graph> = read_lock!(context.graph_node)
+        .parents
+        .iter()
+        .cloned()
+        .collect();
+    let mut visited = HashSet::new();
+
+    while let Some(graph) = queue.pop_front() {
+        let (id, parents) = {
+            let node = read_lock!(graph);
+            (node.id.clone(), node.parents.clone())
+        };
+
+        if !visited.insert(id.clone()) {
+            continue;
+        }
+
+        if let Some(ancestor) = meta.contexts_lookup.get(&id) {
+            if !ancestor.network.name.is_empty() {
+                return Some(Arc::clone(&ancestor.network));
+            }
+        }
+
+        queue.extend(parents);
+    }
+
+    None
 }
