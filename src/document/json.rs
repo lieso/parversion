@@ -274,6 +274,48 @@ impl Json {
                 .get(&read_lock!(graph_node).id)
             {
 
+
+
+                if let Some(denormalization_data) = &normal_context.denormalization_data {
+                    let transformed = denormalization_data
+                        .transformations
+                        .iter()
+                        .map(|transformation| {
+                            transformation
+                                .inverse_transform(Arc::clone(&normal_context.data_node))
+                        })
+                    .collect::<Result<Vec<DataNode>, Errors>>()?;
+
+                    let denormalized = DataNode::from_data_nodes(transformed);
+
+                    let json_nodes: Vec<JsonNode> = denormalized.to_json_nodes();
+
+                    for json_node in json_nodes {
+                        let json = json_node.json;
+                        let value = json.value;
+
+                        if let Value::Object(ref mut map) = result {
+                            match map.get_mut(&json.key) {
+                                Some(existing) => {
+                                    let suffix = match value {
+                                        Value::String(text) => text,
+                                        other => other.to_string(),
+                                    };
+                                    if let Value::String(text) = existing {
+                                        text.push_str(&suffix);
+                                    } else {
+                                        *existing = Value::String(existing.to_string() + &suffix);
+                                    }
+                                }
+                                None => {
+                                    map.insert(json.key, value);
+                                }
+                            }
+                        }
+                    }
+                }
+
+
                 for source_context in &normal_context.contexts {
                     let Some(canonical_context) = canonical_context(source_context, nc.clone(), tc.clone())? else {
                         continue;

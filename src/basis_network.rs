@@ -399,6 +399,7 @@ impl BasisNetwork {
                         data_node: data_node.into(),
                         graph_node: Arc::clone(&graph_node),
                         contexts: network_contexts.clone(),
+                        denormalization_data: Some(target_basis_node.clone()),
                     });
 
                     normal_contexts.insert(container_context.id.clone(), Arc::clone(&container_context));
@@ -453,6 +454,7 @@ impl BasisNetwork {
             }),
             graph_node: Arc::clone(&graph_node),
             contexts: vec![],
+            denormalization_data: None,
         });
 
         normal_contexts.insert(container_context.id.clone(), Arc::clone(&container_context));
@@ -505,6 +507,7 @@ impl BasisNetwork {
                         children: Vec::new(),
                     })),
                     contexts: vec![network_context.clone()],
+                    denormalization_data: None,
                 });
 
                 normal_contexts.insert(normal_context.id.clone(), Arc::clone(&normal_context));
@@ -665,6 +668,7 @@ impl BasisNetwork {
             data_node: Arc::new(data_node.clone()),
             graph_node: Arc::clone(&graph_node),
             contexts: network_contexts.clone(),
+            denormalization_data: None,
         });
 
         let existing_network: Option<Arc<NormalContext>> = network_contexts

@@ -252,6 +252,7 @@ fn build_normalized_graph(
             description: "Root node".to_string(),
         }),
         contexts: Vec::new(),
+        denormalization_data: None,
     });
 
     normalized

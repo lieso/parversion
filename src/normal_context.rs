@@ -1,6 +1,7 @@
 use serde_json::{json, Map, Value};
 use std::sync::{Arc, RwLock};
 
+use crate::basis_node::BasisNode;
 use crate::context::Context;
 use crate::data_node::DataNode;
 use crate::graph_node::{Graph, GraphNode};
@@ -16,6 +17,7 @@ pub struct NormalContext {
     pub network: Option<Arc<Network>>,
     pub data_node: Arc<DataNode>,
     pub contexts: Vec<Arc<Context>>,
+    pub denormalization_data: Option<Arc<BasisNode>>,
 }
 
 impl NormalContext {

@@ -310,6 +310,7 @@ fn build_translated_graphs(
                     description: "Root node".to_string(),
                 }),
                 contexts: Vec::new(),
+                denormalization_data: None,
             });
 
             translated
