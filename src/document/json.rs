@@ -262,35 +262,131 @@ impl Json {
         let mut result: Value = Value::Object(Map::new());
 
         fn recurse(
+            nc: Arc<RwLock<NormalizationContext>>,
+            tc: Option<Arc<RwLock<TranslationContext>>>,
             normal_meta_context: &NormalMetaContext,
             graph_node: Graph,
             network: Option<Arc<Network>>,
             result: &mut Value,
-        ) {
-            if let Some(context) = normal_meta_context
+        ) -> Result<(), Errors> {
+            if let Some(normal_context) = normal_meta_context
                 .contexts_lookup
                 .get(&read_lock!(graph_node).id)
             {
-                let data_node = &context.data_node;
-                let json_nodes: Vec<JsonNode> = data_node.to_json_nodes();
-                for json_node in json_nodes {
-                    let json = json_node.json;
-                    let value = json.value;
 
-                    if let Value::Object(ref mut map) = result {
-                        match map.get_mut(&json.key) {
-                            Some(Value::Array(arr)) => {
-                                arr.push(value);
+                for source_context in &normal_context.contexts {
+                    let Some(canonical_context) = canonical_context(source_context, nc.clone(), tc.clone())? else {
+                        continue;
+                    };
+
+                    let meta_context = {
+                        let lock = read_lock!(nc);
+                        lock.meta_context
+                            .clone()
+                            .ok_or(Errors::DeficientNormalizationContextError(
+                                    "Meta context not provided in normalization context".to_string(),
+                            ))?
+                    };
+
+                    let ancestor = ancestor_network(
+                        &canonical_context,
+                        &meta_context,
+                    );
+
+                    let basis_node = {
+                        let normalization = read_lock!(nc);
+                        let lookup = normalization.context_basis_node.as_ref().ok_or_else(|| {
+                            Errors::DeficientNormalizationContextError(
+                                "'context_basis_node' not provided in normalization context"
+                                .to_string(),
+                            )
+                        })?;
+
+                        lookup.get(&canonical_context.id).cloned()
+                    };
+
+                    let Some(basis_node) = basis_node else {
+                        log::warn!(
+                            "No basis node for canonical context {:?}",
+                            canonical_context.id
+                        );
+                        continue;
+                    };
+
+                    let transformed = basis_node
+                        .transformations
+                        .iter()
+                        .map(|transformation| {
+                            transformation
+                                .inverse_transform(Arc::clone(&normal_context.data_node))
+                        })
+                    .collect::<Result<Vec<DataNode>, Errors>>()?;
+
+                    let denormalized = DataNode::from_data_nodes(transformed);
+
+                    let json_nodes: Vec<JsonNode> = denormalized.to_json_nodes();
+
+                    if network.as_ref().is_some_and(|n| {
+                        if let Some(ref ancestor) = ancestor.clone() {
+                            *n.denormalized_name.as_ref().unwrap() == ancestor.name
+                        } else {
+                            false
+                        }
+                    }) {
+                        for json_node in json_nodes {
+                            let json = json_node.json;
+                            let value = json.value;
+
+                            if let Value::Object(ref mut map) = result {
+                                match map.get_mut(&json.key) {
+                                    Some(Value::Array(arr)) => {
+                                        arr.push(value);
+                                    }
+                                    Some(existing) => {
+                                        let existing_value = existing.clone();
+                                        *existing = json!(vec![existing_value, value]);
+                                    }
+                                    None => {
+                                        map.insert(json.key, value);
+                                    }
+                                }
                             }
-                            Some(existing) => {
-                                let existing_value = existing.clone();
-                                *existing = json!(vec![existing_value, value]);
-                            }
-                            None => {
-                                map.insert(json.key, value);
+                        }
+                    } else {
+                        for json_node in json_nodes {
+                            let json = json_node.json;
+                            let value = json.value;
+
+                            let key = {
+                                if let Some(ref ancestor) = ancestor {
+                                    ancestor.name.clone()
+                                } else {
+                                    json.key.clone()
+                                }
+                            };
+
+                            if let Value::Object(map) = result {
+                                let inner = map
+                                    .entry(key)
+                                    .or_insert_with(|| Value::Object(Map::new()))
+                                    .as_object_mut()
+                                    .expect("Expected an object at the network key");
+
+                                match inner.get_mut(&json.key) {
+                                    Some(Value::Array(arr)) => arr.push(value),
+                                    Some(existing) => {
+                                        let previous = existing.take();
+                                        *existing = json!([previous, value]);
+                                    }
+                                    None => {
+                                        inner.insert(json.key, value);
+                                    }
+                                }
                             }
                         }
                     }
+
+
                 }
             }
 
@@ -314,6 +410,8 @@ impl Json {
                     let mut inner_result: Value = Value::Object(Map::new());
 
                     recurse(
+                        Arc::clone(&nc),
+                        tc.clone(),
                         normal_meta_context,
                         Arc::clone(child),
                         child_context.network.clone(),
@@ -340,6 +438,8 @@ impl Json {
                     }
                 } else {
                     recurse(
+                        Arc::clone(&nc),
+                        tc.clone(),
                         normal_meta_context,
                         Arc::clone(child),
                         network.clone(),
@@ -347,9 +447,13 @@ impl Json {
                     );
                 }
             }
+
+            Ok(())
         }
 
         recurse(
+            Arc::clone(&normalization_context),
+            translation_context.clone(),
             normal_meta_context,
             Arc::clone(&graph_root),
             None,
@@ -525,8 +629,8 @@ impl Json {
 
 fn canonical_context(
     source_context: &Arc<Context>,
-    nc: &Arc<RwLock<NormalizationContext>>,
-    tc: Option<&Arc<RwLock<TranslationContext>>>,
+    nc: Arc<RwLock<NormalizationContext>>,
+    tc: Option<Arc<RwLock<TranslationContext>>>,
 ) -> Result<Option<Arc<Context>>, Errors> {
     let Some(tc) = tc else {
         return Ok(Some(Arc::clone(source_context)));
