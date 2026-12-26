@@ -133,6 +133,7 @@ pub async fn basis_network<R: Reasoner>(
         shape: network_shape,
         traversals,
         semantic_content_types: result.aliases.clone(),
+        spatial_key: result.spatial_key.clone(),
         metadata: BasisNetworkMetadata {
             prompts: reasoner_metadata.prompts.clone(),
         },

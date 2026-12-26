@@ -7,4 +7,5 @@ pub struct Network {
     pub id: ID,
     pub name: String,
     pub description: Option<String>,
+    pub denormalized_name: Option<String>,
 }

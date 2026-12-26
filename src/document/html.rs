@@ -83,6 +83,7 @@ impl Html {
                         network: Arc::new(Network {
                             id: ID::new(),
                             name: network_name,
+                            denormalized_name: None,
                             description: None,
                         }),
                     });

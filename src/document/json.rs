@@ -74,6 +74,7 @@ impl Json {
                 network: Arc::new(Network {
                     id: ID::new(),
                     name: network_name.clone(),
+                    denormalized_name: None,
                     description: None,
                 }),
             });
@@ -320,9 +321,11 @@ impl Json {
                     );
 
                     let inner_result_value = inner_result.clone();
+                    let network_name = child_context.network.clone().unwrap();
+                    let network_name = network_name.denormalized_name.clone().unwrap();
 
                     if let Value::Object(ref mut map) = result {
-                        if let Some(existing_object) = map.get_mut(&child_context.network.clone().unwrap().name) {
+                        if let Some(existing_object) = map.get_mut(&network_name) {
                             if let Value::Array(ref mut arr) = existing_object {
                                 arr.push(inner_result_value.clone());
                             } else {
@@ -332,7 +335,7 @@ impl Json {
                                 ]);
                             }
                         } else {
-                            map.insert(child_context.network.clone().unwrap().name.clone(), inner_result_value);
+                            map.insert(network_name, inner_result_value);
                         }
                     }
                 } else {

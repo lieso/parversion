@@ -35,6 +35,7 @@ pub struct BasisNetwork {
     pub basis_nodes: Vec<Arc<BasisNode>>,
     pub traversals: Vec<Traversal>,
     pub semantic_content_types: Vec<String>,
+    pub spatial_key: String,
     pub metadata: BasisNetworkMetadata,
 }
 
@@ -438,6 +439,7 @@ impl BasisNetwork {
         let network = Arc::new(Network {
             id: ID::new(),
             name: self.name.clone(),
+            denormalized_name: None,
             description: Some(self.description.clone()),
         });
 
@@ -487,6 +489,7 @@ impl BasisNetwork {
                     network: Some(Arc::new(Network {
                         id: ID::new(),
                         name: network_name,
+                        denormalized_name: None,
                         description: None,
                     })),
                     data_node: Arc::new(data_node.clone()),
@@ -570,6 +573,7 @@ impl BasisNetwork {
                         Network {
                             id: ID::new(),
                             name: target_network.name.clone(),
+                            denormalized_name: Some(target_network.spatial_key.clone()),
                             description: Some(target_network.description.clone()),
                         }
                     } else {
@@ -582,6 +586,7 @@ impl BasisNetwork {
                 Network {
                     id: ID::new(),
                     name: self.name.clone(),
+                    denormalized_name: None,
                     description: Some(self.description.clone()),
                 }
             }
