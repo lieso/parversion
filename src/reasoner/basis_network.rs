@@ -17,6 +17,8 @@ pub struct BasisNetworkResponse {
     pub network_description: String,
     // Aliases
     pub aliases: Vec<String>,
+    // The spatial key
+    pub spatial_key: String,
 }
 
 pub async fn basis_network<R: Reasoner>(
@@ -164,7 +166,7 @@ async fn get_user_prompt(
                 .unwrap();
 
             let context_string =
-                context.generate_context_string_basis_network(basis_node.clone())?;
+                context.generate_context_string_basis_network(Arc::clone(&normalization_context), basis_node.clone())?;
 
             let new_acc = if acc.is_empty() {
                 context_string

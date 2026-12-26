@@ -299,8 +299,25 @@ r##"
 
     pub fn generate_context_string_basis_network(
         &self,
+        normalization_context: Arc<RwLock<NormalizationContext>>,
         basis_node: Arc<BasisNode>,
     ) -> Result<String, Errors> {
+        let meta_context = {
+            let lock = read_lock!(normalization_context);
+            lock.meta_context
+                .as_ref()
+                .ok_or_else(|| {
+                    Errors::DeficientNormalizationContextError(
+                        "Meta context not provided in normalization context".to_string(),
+                    )
+                })?
+                .clone()
+        };
+
+        let spatial_context: String =
+            self.generate_spatial_context(Arc::clone(&normalization_context))?;
+        let positional_context: String = self.generate_positional_context(&meta_context)?;
+
         let mut transformed_context = String::new();
 
         for transformation in &basis_node.transformations {
@@ -315,10 +332,16 @@ r##"
 
         let result = format!(
             r##"
+[SPATIAL CONTEXT]
+{}
+
+[POSITIONAL CONTEXT]
+{}
+
 [TRANSFORMED FIELDS]
 {}
 "##,
-            transformed_context
+            spatial_context, positional_context, transformed_context
         );
 
         Ok(result)

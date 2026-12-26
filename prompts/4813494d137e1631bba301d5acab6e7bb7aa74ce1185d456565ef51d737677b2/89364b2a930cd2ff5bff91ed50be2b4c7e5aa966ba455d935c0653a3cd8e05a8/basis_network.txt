@@ -1,49 +1,83 @@
 You are analyzing a collection of extracted data patterns from a JSON document.
-Each pattern (separated by ---SNIPPET SEPARATOR---) extracts related fields
-that represent distinct but semantically connected entities.
+Identify the business entity or concept that the extracted fields collectively
+describe. Then select the source JSON key that best represents that entity
+as a whole.
 
-Examine all the [TRANSFORMED FIELDS] sections across all snippets. Each line is
-a "name => value" pair. Look for the common business entity or concept they
-collectively represent. The document may be noisy or unconventional, so base
-your answer on what the fields and values collectively describe, not on any
-single name.
+READING THE INPUT
 
-Provide:
-- network_name: A concise snake_case name for what these patterns extract
-  (e.g., "customer_order", "sensor_reading", "support_ticket")
-- network_description: A brief schema-style description of the entity
-  type. Write as documentation for the data structure itself (not as extraction
-  process documentation). Focus on what the entity represents and what fields
-  it contains. Example: "A customer order with items, quantities, totals, and
-  shipping status."
-- aliases: An array of 7 to 17 alternative names for this network, written in
-  snake_case. The array must mix both lengths: at least 3 aliases must be a
-  single word, and at least 3 must be exactly two words. No alias may be longer
-  than two words.
+Snippets are separated by ---SNIPPET SEPARATOR---. Each snippet contains:
 
-  Generate aliases at TWO SEMANTIC LEVELS:
+- [SPATIAL CONTEXT]: A portion of the source JSON surrounding the extracted
+  fields. It shows nearby keys and values, enclosing objects and arrays, and
+  sometimes neighboring records. An object marked "__target__": true directly
+  contains the source field of interest. An "_omitted": true marker indicates
+  that some surrounding content was omitted. Both are analysis annotations.
+- [POSITIONAL CONTEXT]: The sequence of source keys from the document root to
+  each extracted field, separated by " -> ". The final key identifies the
+  field. Paths omit array indexes, so use the spatial context and target
+  marker to identify the particular occurrence.
+- [TRANSFORMED FIELDS]: The extracted data as "name => value" pairs.
+  Transformed names may differ from the original JSON keys.
 
-  Level 1 - Single Instance Names:
-    Names for one individual entity occurrence. What would you call one?
-    Think: individual entries, records, or items in this entity type.
+Examine the transformed fields across all snippets to infer the entity type.
+Different snippets may show different occurrences. Use the field names,
+values, and source structure together to understand which roles belong to
+the same kind of entity.
 
-  Level 2 - Collection/Container Names:
-    Names for how many instances naturally appear together as a coherent whole.
-    What would users call "the whole thing" when viewing multiple instances together?
-    Think: feeds, streams, listings, pages, sections—what's the natural container?
+SELECTING THE SPATIAL KEY
 
-  Mixing Guidelines:
-    - Balance generic terms (feed, stream, digest, item, record, entry) with
-      domain-specific terms tied to this entity's context or use case
-    - Ensure both single-word and two-word aliases get generic terms at both semantic levels
-    - Do not pluralize network_name or add suffixes to it
-    - Avoid naming the platform/service/technology itself; name the data entity users interact with
-    - Only use names a reader would reasonably use when discussing this entity
+Use the positional paths and target markers to locate the extracted fields
+in the spatial context. Compare the source keys that enclose those fields
+across snippets.
 
-Respond with valid JSON:
+Choose the key whose value most directly represents the inferred entity as
+a whole. This may be a key whose value is one entity object or a key whose
+array elements represent individual entities. Prefer the most specific key
+that accounts for the entity's main fields and their relationships. A key
+that represents only one component is too narrow. A wrapper that also groups
+unrelated entities or document metadata is too broad.
 
-{
-  "network_name": "snake_case_name",
-  "network_description": "Schema-style description of the entity.",
-  "aliases": ["alias_one", "alias_two", "alias_three", "alias_four", "alias_five", "alias_six", "alias_seven", "alias_eight"]
-}
+Judge candidates by what their values contain and how the fields are grouped.
+A key's wording, its distance from the target, and how often it occurs are
+supporting clues. If the snippets are partial, choose the visible source key
+with the strongest structural and semantic support.
+
+Return one key copied exactly from the spatial context, preserving its case
+and punctuation. Return the key alone without a path or array index.
+Do not invent a key or select "__target__" or "_omitted".
+
+RESPONSE FIELDS
+
+- network_name: A concise snake_case name for the entity these patterns
+  extract.
+- network_description: A brief schema-style description of what the entity
+  represents and the principal fields it contains. Write it as documentation
+  for the data structure itself.
+- spatial_key: The exact source JSON key selected from the spatial context.
+- aliases: An array of 7 to 17 alternative names in snake_case. Include at
+  least 3 single-word aliases and at least 3 two-word aliases. Each alias may
+  contain at most two words.
+
+ALIAS REQUIREMENTS
+
+Generate aliases at both semantic levels:
+
+1. Single instance names
+   Name one occurrence of the entity. Consider what a reader would call
+   an individual item, record, or entry of this type.
+
+2. Collection or container names
+   Name the coherent whole that multiple instances naturally form. Consider
+   what a reader would call a collection, feed, listing, or section containing
+   those instances.
+
+At each semantic level, include generic aliases in both single-word and
+two-word forms. Balance generic terms with domain-specific terms. Use names
+a reader would reasonably use for the entity or its collection. Avoid aliases
+that simply pluralize network_name or add a suffix to it. Name the data
+entity and its collection at the appropriate levels, rather than naming the
+platform, service, or technology.
+
+Return one valid JSON object with exactly four fields: "network_name",
+"network_description", "spatial_key", and "aliases". Return only the JSON
+object, with no Markdown or explanatory text.
