@@ -14,6 +14,81 @@ use lexer::tokenize;
 use parser::{parse, Expr};
 use special_forms::try_special_form;
 
+pub type Builtin = fn(Vec<Value>) -> Result<Value, Errors>;
+
+const BUILTINS: &[(&str, Builtin)] = &[
+    ("string-append", string_append),
+    ("string-length", string_length),
+    ("string-ref", string_ref),
+    ("substring", substring),
+    ("string->number", string_to_number),
+    ("char-whitespace?", char_whitespace),
+    ("char-numeric?", char_numeric),
+    ("<", less_than),
+    ("+", add),
+    ("=", equals),
+    ("not", not),
+    ("null?", null_p),
+    ("car", car),
+    ("cdr", cdr),
+    ("cons", cons),
+    ("reverse", reverse),
+    ("string->list", string_to_list),
+    ("list->string", list_to_string),
+    ("string-foldcase", string_foldcase),
+    ("-", subtract),
+    ("pair?", pair_p),
+    ("char=?", char_equals),
+    (">", greater_than),
+    ("<=", less_equal),
+    (">=", greater_equal),
+    ("char<=?", char_less_equal),
+    ("char<=", char_less_equal),
+    ("char>=?", char_greater_equal),
+    ("char>=", char_greater_equal),
+    ("string=?", string_equals),
+    ("string-ci=?", string_ci_equals),
+    ("string-downcase", string_downcase),
+    ("number->string", number_to_string),
+    ("integer?", integer_p),
+    ("*", multiply),
+    ("char-alphabetic?", char_alphabetic),
+    ("string-prefix?", string_prefix),
+    ("number?", number_p),
+    ("integer->char", integer_to_char),
+    ("string", string_from_chars),
+    ("char->integer", char_to_integer),
+    ("char<?", char_less_than),
+    ("char<", char_less_than),
+    ("char>?", char_greater_than),
+    ("char>", char_greater_than),
+    ("string?", string_p),
+    ("char-ci=?", char_ci_equals),
+    ("char-downcase", char_downcase),
+    ("exact?", exact_p),
+    ("exact-integer?", exact_integer_p),
+    ("min", min),
+    ("max", max),
+    ("zero?", zero_p),
+    ("digit-char?", digit_char_p),
+    ("memv", memv),
+    ("member", member),
+    ("length", length),
+    ("quotient", quotient),
+    ("inexact->exact", inexact_to_exact),
+    ("exact", inexact_to_exact),
+    ("round", round),
+    ("modulo", modulo),
+    ("digit-value", digit_value),
+    ("list-ref", list_ref),
+    ("char-upper-case?", char_upper_case),
+    ("char-lower-case?", char_lower_case),
+    ("assoc", assoc),
+    ("eqv?", eqv_p),
+    ("list", list),
+    ("filter", filter),
+];
+
 #[derive(Clone, Debug)]
 pub enum Value {
     List(Vec<Value>),
@@ -24,6 +99,7 @@ pub enum Value {
     Bool(bool),
     Procedure(Procedure),
     Pair(Box<Value>, Box<Value>),
+    Builtin(Builtin),
 }
 
 #[derive(Clone, Debug)]
@@ -52,7 +128,7 @@ impl Value {
             Value::Str(s) => Ok(FieldValue::Text(s.to_string())),
             Value::Char(c) => Ok(FieldValue::Text(c.to_string())),
             Value::Bool(b) => Ok(FieldValue::Bool(*b)),
-            Value::Procedure { .. } => Err(Errors::FieldConversionError(
+            Value::Procedure(_) | Value::Builtin(_) => Err(Errors::FieldConversionError(
                 "Attempted to convert a Scheme procedure to a FieldValue variant".to_string(),
             )),
             Value::Pair(_, _) => Err(Errors::FieldConversionError(
@@ -86,8 +162,11 @@ struct Frame {
 impl Frame {
     fn new() -> Self {
         Frame {
-            bindings: HashMap::new(),
-            parent: None,
+            bindings: BUILTINS
+                .iter()
+                .map(|&(name, function)| (name.to_owned(), Value::Builtin(function)))
+                .collect(),
+                parent: None,
         }
     }
 
@@ -106,8 +185,10 @@ pub fn eval(source: &str) -> Result<Value, Errors> {
 }
 
 pub fn apply(procedure: &Value, args: Vec<Value>) -> Result<Value, Errors> {
-    let Value::Procedure(p) = procedure else {
-        return Err(Errors::NotAProcedure);
+    let p = match procedure {
+        Value::Builtin(function) => return function(args),
+        Value::Procedure(p) => p,
+        _ => return Err(Errors::NotAProcedure),
     };
 
     let mut bindings = HashMap::new();
@@ -145,91 +226,19 @@ fn eval_expr(expr: &Expr, frame: &Arc<Frame>) -> Result<Value, Errors> {
                 return Err(Errors::EmptyCall);
             };
 
-            let Expr::Symbol(name) = first else {
-                return Err(Errors::NotAProcedure);
-            };
-
-            if let Some(result) = try_special_form(name, rest, frame) {
-                return result;
+            if let Expr::Symbol(name) = first {
+                if let Some(result) = try_special_form(name, rest, frame) {
+                    return result;
+                }
             }
 
-            let values = rest
+            let procedure = eval_expr(first, frame)?;
+            let args = rest
                 .iter()
-                .map(|e| eval_expr(e, frame))
+                .map(|arg| eval_expr(arg, frame))
                 .collect::<Result<Vec<_>, _>>()?;
 
-            if let Some(procedure @ Value::Procedure(_)) = frame.get(name) {
-                return apply(procedure, values);
-            }
-
-            match name.as_str() {
-                "string-append" => string_append(values)?,
-                "string-length" => string_length(values)?,
-                "string-ref" => string_ref(values)?,
-                "substring" => substring(values)?,
-                "string->number" => string_to_number(values)?,
-                "char-whitespace?" => char_whitespace(values)?,
-                "char-numeric?" => char_numeric(values)?,
-                "<" => less_than(values)?,
-                "+" => add(values)?,
-                "=" => equals(values)?,
-                "not" => not(values)?,
-                "null?" => null_p(values)?,
-                "car" => car(values)?,
-                "cdr" => cdr(values)?,
-                "cons" => cons(values)?,
-                "reverse" => reverse(values)?,
-                "string->list" => string_to_list(values)?,
-                "list->string" => list_to_string(values)?,
-                "string-foldcase" => string_foldcase(values)?,
-                "-" => subtract(values)?,
-                "pair?" => pair_p(values)?,
-                "char=?" => char_equals(values)?,
-                ">" => greater_than(values)?,
-                "<=" => less_equal(values)?,
-                ">=" => greater_equal(values)?,
-                "char<=?" | "char<=" => char_less_equal(values)?,
-                "char>=?" | "char>=" => char_greater_equal(values)?,
-                "string=?" => string_equals(values)?,
-                "string-ci=?" => string_ci_equals(values)?,
-                "string-downcase" => string_downcase(values)?,
-                "number->string" => number_to_string(values)?,
-                "integer?" => integer_p(values)?,
-                "*" => multiply(values)?,
-                "char-alphabetic?" => char_alphabetic(values)?,
-                "string-prefix?" => string_prefix(values)?,
-                "number?" => number_p(values)?,
-                "integer->char" => integer_to_char(values)?,
-                "string" => string_from_chars(values)?,
-                "char->integer" => char_to_integer(values)?,
-                "char<?" | "char<" => char_less_than(values)?,
-                "char>?" | "char>" => char_greater_than(values)?,
-                "string?" => string_p(values)?,
-                "char-ci=?" => char_ci_equals(values)?,
-                "char-downcase" => char_downcase(values)?,
-                "exact?" => exact_p(values)?,
-                "exact-integer?" => exact_integer_p(values)?,
-                "min" => min(values)?,
-                "max" => max(values)?,
-                "zero?" => zero_p(values)?,
-                "digit-char?" => digit_char_p(values)?,
-                "memv" => memv(values)?,
-                "member" => member(values)?,
-                "length" => length(values)?,
-                "quotient" => quotient(values)?,
-                "inexact->exact" => inexact_to_exact(values)?,
-                "exact" => inexact_to_exact(values)?,
-                "round" => round(values)?,
-                "modulo" => modulo(values)?,
-                "digit-value" => digit_value(values)?,
-                "list-ref" => list_ref(values)?,
-                "char-upper-case?" => char_upper_case(values)?,
-                "char-lower-case?" => char_lower_case(values)?,
-                "assoc" => assoc(values)?,
-                "eqv?" => eqv_p(values)?,
-                "list" => list(values)?,
-                _ => return Err(Errors::UnboundSymbol(name.to_string())),
-            }
+            apply(&procedure, args)?
         }
     };
 

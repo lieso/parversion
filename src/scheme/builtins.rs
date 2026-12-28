@@ -3,6 +3,26 @@ use std::cmp::Ordering;
 use super::errors::Errors;
 use super::Value;
 
+pub fn filter(values: Vec<Value>) -> Result<Value, Errors> {
+    expect_arity(&values, 2)?;
+    let predicate = &values[0];
+    if !matches!(predicate, Value::Procedure(_) | Value::Builtin(_)) {
+        return Err(Errors::NotAProcedure);
+    }
+
+    let items = expect_list(&values[1])?;
+    let mut retained = Vec::new();
+
+    for item in items {
+        let result = super::apply(predicate, vec![item.clone()])?;
+        if !matches!(result, Value::Bool(false)) {
+            retained.push(item.clone());
+        }
+    }
+
+    Ok(Value::List(retained))
+}
+
 pub fn list(values: Vec<Value>) -> Result<Value, Errors> {
     Ok(Value::List(values))
 }
