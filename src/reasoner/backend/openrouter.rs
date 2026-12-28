@@ -68,12 +68,12 @@ impl Reasoner for OpenRouterReasoner {
         let combined_prompt = format!("{}{}", system_prompt, user_prompt);
         let prompt_hash = Hash::from_str(&combined_prompt);
 
-        let (model, effort) = match capability {
-            Capability::Text => ("gpt-6-luna", Effort::Low),
-            Capability::Label => ("deepseek-v4.1-flash-1017", Effort::Low),
-            Capability::Classify => ("gpt-6-luna", Effort::Low),
-            Capability::XPath => ("claude-haiku-5.5", Effort::Xhigh),
-            Capability::Scheme => ("claude-haiku-5.5", Effort::Xhigh),
+        let (model, effort, completion_budget) = match capability {
+            Capability::Text => ("gpt-6-luna", Effort::Low, 4_096),
+            Capability::Label => ("deepseek-v4.1-flash-1017", Effort::Low, 2_048),
+            Capability::Classify => ("gpt-6-luna", Effort::Low, 2_048),
+            Capability::XPath => ("claude-haiku-5.5", Effort::Xhigh, 32_000),
+            Capability::Scheme => ("claude-haiku-5.5", Effort::Xhigh, 32_000),
         };
 
         // Clone and fix the schema - additionalProperties causes problems
@@ -90,6 +90,7 @@ impl Reasoner for OpenRouterReasoner {
             ])
             .response_format(response_format)
             .reasoning_effort(effort)
+            .max_completion_tokens(completion_budget)
             .temperature(0.0)
             .build()
             .expect("Could not construct ChatCompletionRequest");
