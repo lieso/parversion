@@ -7,7 +7,7 @@ use super::sampling::sample_most_different;
 use crate::data_node::FieldValue;
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
-use crate::scheme::eval;
+use crate::scheme::{apply, eval, Value};
 use crate::transformation::Transformation;
 
 #[derive(Deserialize, JsonSchema)]
@@ -39,7 +39,7 @@ pub async fn transformation<R: Reasoner>(
     )
     .await?;
 
-    if validate_transformation(&transformation)? {
+    if validate_transformation(&transformation, field.clone(), contexts.clone())? {
         log::info!("Transformation is valid");
         Ok((transformation, reasoner_metadata))
     } else {
@@ -57,6 +57,10 @@ pub async fn transformation<R: Reasoner>(
         )
         .await?;
 
+        if !validate_transformation(&transformation, field.clone(), contexts.clone())? {
+            return Err(Errors::UnexpectedError("Reasoner unable to determine a valid transformation".to_string()));
+        }
+
         let reasoner_metadata = ReasonerMetadata {
             tokens: reasoner_metadata.tokens + next_reasoner_metadata.tokens,
             prompts: [reasoner_metadata.prompts, next_reasoner_metadata.prompts].concat(),
@@ -67,12 +71,43 @@ pub async fn transformation<R: Reasoner>(
     }
 }
 
-fn validate_transformation(transformation: &Transformation) -> Result<bool, Errors> {
+fn validate_transformation(
+    transformation: &Transformation,
+    field: String,
+    group: Vec<Arc<Context>>,
+) -> Result<bool, Errors> {
     match eval(&transformation.forward) {
-        Ok(_compiled) => Ok(true),
+        Ok(compiled) => {
+            let values: Vec<Value> = group
+                .iter()
+                .flat_map(|context| {
+                    context
+                        .data_node
+                        .fields
+                        .get_all(&field)
+                        .map(|fv| Value::from_field_value(fv.clone()))
+                })
+                .collect();
+
+            for value in values {
+                match apply(&compiled, vec![value]) {
+                    Ok(transformed) => {},
+                    Err(error) => {
+                        log::error!(
+                            "Failed to apply scheme program: {:?}",
+                            transformation.forward
+                        );
+                        log::error!("{}", error);
+                        return Ok(false);
+                    }
+                }
+            }
+
+            Ok(true)
+        }
         Err(error) => {
             log::error!(
-                "Failed to compile scheme peogram: {:?}",
+                "Failed to compile scheme program: {:?}",
                 transformation.forward
             );
             log::error!("{}", error);
