@@ -240,16 +240,6 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
     Ok(maybe_translation_network)
 }
 
-pub async fn _generate_basis_networks<P: Provider, R: Reasoner>(
-    provider: Arc<P>,
-    reasoner: Arc<R>,
-    normalization_context: Arc<RwLock<NormalizationContext>>,
-    options: &Options,
-    stage_context: &StageContext,
-) -> Result<(HashMap<BasisNetworkID, Arc<BasisNetwork>>,), Errors> {
-    unimplemented!()
-}
-
 pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
     provider: Arc<P>,
     reasoner: Arc<R>,
@@ -270,6 +260,7 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
         normalization_context: Arc<RwLock<NormalizationContext>>,
         current: Graph,
         comparisons: &mut Vec<(Arc<BasisNode>, Arc<BasisNode>)>,
+        seen_subgraphs: Arc<RwLock<HashSet<Hash>>>
     ) -> Result<(), Errors> {
         log::trace!("recurse");
         let meta_context = {
@@ -314,19 +305,21 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
         let child_results: Vec<_> = children
             .par_iter()
             .map(|child| {
+                let subgraph_hash = read_lock!(child).subgraph_hash.clone();
                 let mut child_comparisons = Vec::new();
 
-                log::debug!("child subgraph hash: {:?}", read_lock!(child).subgraph_hash.to_string());
-
-                recurse(
-                    Arc::clone(&normalization_context),
-                    Arc::clone(child),
-                    &mut child_comparisons,
-                )?;
+                if write_lock!(seen_subgraphs).insert(subgraph_hash) {
+                    recurse(
+                        Arc::clone(&normalization_context),
+                        Arc::clone(child),
+                        &mut child_comparisons,
+                        Arc::clone(&seen_subgraphs),
+                    )?;
+                }
 
                 Ok::<_, Errors>(child_comparisons)
             })
-        .collect();
+            .collect();
 
         for result in child_results {
             comparisons.extend(result?);
@@ -341,6 +334,7 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
         Arc::clone(&normalization_context),
         Arc::clone(&meta_context.graph_root),
         &mut comparisons,
+        Arc::new(RwLock::new(HashSet::new()))
     )?;
 
     let mut seen: HashSet<(String, String)> = HashSet::new();
