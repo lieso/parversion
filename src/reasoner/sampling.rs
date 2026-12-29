@@ -24,18 +24,21 @@ pub(super) async fn sample_most_different<R: Reasoner>(
         return Ok(group);
     }
 
-    let data: Vec<String> = group
+    let data: Option<Vec<String>> = group
         .iter()
         .map(|context| {
             context
                 .data_node
                 .fields
                 .iter()
-                .next()
-                .map(|(_key, value)| value.to_string())
-                .unwrap_or_default()
+                .map(|(_, value)| value.to_string())
+                .find(|value| !value.trim().is_empty())
         })
         .collect();
+
+    let Some(data) = data else {
+        return Ok(sample_random(group, sample_size));
+    };
 
     let (embeddings, _metadata) = reasoner.embed(data).await?;
     let n = group.len();
