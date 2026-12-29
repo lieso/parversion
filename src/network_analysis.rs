@@ -308,7 +308,7 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
                 let subgraph_hash = read_lock!(child).subgraph_hash.clone();
                 let mut child_comparisons = Vec::new();
 
-                if write_lock!(seen_subgraphs).insert(subgraph_hash) {
+                if write_lock!(seen_subgraphs).insert(subgraph_hash) || comparisons.is_empty() {
                     recurse(
                         Arc::clone(&normalization_context),
                         Arc::clone(child),
