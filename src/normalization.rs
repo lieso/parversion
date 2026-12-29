@@ -37,6 +37,7 @@ pub async fn normalize<P: Provider, R: Reasoner>(
     let stage = execution_context.enter_stage("Initialization");
 
     let normalization_contexts = init_normalization_context(document).await?;
+    log::info!("Number of normalization contexts: {}", normalization_contexts.len());
 
     stage.finish();
     let elapsed = start.elapsed();

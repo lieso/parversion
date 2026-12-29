@@ -2,6 +2,7 @@ use futures::future::try_join_all;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, RwLock};
 use tokio::task;
+use rayon::prelude::*;
 
 use crate::basis_network::BasisNetwork;
 use crate::basis_node::BasisNode;
@@ -239,6 +240,16 @@ async fn generate_translation_network<P: Provider, R: Reasoner>(
     Ok(maybe_translation_network)
 }
 
+pub async fn _generate_basis_networks<P: Provider, R: Reasoner>(
+    provider: Arc<P>,
+    reasoner: Arc<R>,
+    normalization_context: Arc<RwLock<NormalizationContext>>,
+    options: &Options,
+    stage_context: &StageContext,
+) -> Result<(HashMap<BasisNetworkID, Arc<BasisNetwork>>,), Errors> {
+    unimplemented!()
+}
+
 pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
     provider: Arc<P>,
     reasoner: Arc<R>,
@@ -260,6 +271,7 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
         current: Graph,
         comparisons: &mut Vec<(Arc<BasisNode>, Arc<BasisNode>)>,
     ) -> Result<(), Errors> {
+        log::trace!("recurse");
         let meta_context = {
             let lock = read_lock!(normalization_context);
             lock.meta_context
@@ -280,6 +292,8 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
                 .as_ref()
                 .and_then(|lookup| lookup.get(&context.id).cloned())
         } {
+            log::debug!("basis_node id: {}", basis_node.id.to_string());
+
             if !basis_node.transformations.is_empty() {
                 let neighbours = get_basis_node_neighbours(
                     Arc::clone(&normalization_context),
@@ -295,12 +309,27 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
             }
         }
 
-        for child in &read_lock!(current).children {
-            recurse(
-                Arc::clone(&normalization_context),
-                Arc::clone(child),
-                comparisons,
-            )?;
+        let children = read_lock!(current).children.clone();
+
+        let child_results: Vec<_> = children
+            .par_iter()
+            .map(|child| {
+                let mut child_comparisons = Vec::new();
+
+                log::debug!("child subgraph hash: {:?}", read_lock!(child).subgraph_hash.to_string());
+
+                recurse(
+                    Arc::clone(&normalization_context),
+                    Arc::clone(child),
+                    &mut child_comparisons,
+                )?;
+
+                Ok::<_, Errors>(child_comparisons)
+            })
+        .collect();
+
+        for result in child_results {
+            comparisons.extend(result?);
         }
 
         Ok(())
@@ -332,6 +361,8 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
             unique_comparisons.push((a.clone(), b.clone()));
         }
     }
+
+    log::debug!("Number of unique comparisons: {}", unique_comparisons.len());
 
     let mut node_relationships: Vec<Arc<NodeRelationship>> = Vec::new();
 
