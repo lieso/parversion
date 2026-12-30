@@ -8,6 +8,7 @@ pub enum ReasonerErrors {
     TransientBackendError(String),
     UnavailableSystemPrompt(String),
     EmbeddingError(String),
+    UserPromptError(String),
 }
 
 impl fmt::Display for ReasonerErrors {
@@ -25,6 +26,7 @@ impl fmt::Display for ReasonerErrors {
                 write!(f, "unavailable system prompt: {}", msg)
             }
             ReasonerErrors::EmbeddingError(msg) => write!(f, "embedding error: {}", msg),
+            ReasonerErrors::UserPromptError(msg) => write!(f, "user prompt error: {}", msg),
         }
     }
 }

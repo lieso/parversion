@@ -136,6 +136,13 @@ fn get_user_prompt(
         }
     };
 
+    if right_context_string.is_empty() {
+        return Err(ReasonerErrors::UserPromptError("Blank context string for RIGHT translation network".to_string()).into())
+    }
+
+    // TODO: enforce limit on size of RIGHT
+    // TODO more context for LEFT
+
     Ok(format!(r##"
 [LEFT]
 {}
