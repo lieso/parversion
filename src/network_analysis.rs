@@ -710,7 +710,12 @@ async fn generate_basis_network<P: Provider, R: Reasoner>(
     relationships: Vec<Arc<NodeRelationship>>,
 ) -> Result<BasisNetwork, Errors> {
     if !options.regenerate {
-        if let Some(basis_network) = provider.get_basis_network(basis_nodes.clone()).await? {
+        if let Some(mut basis_network) = provider.get_basis_network(basis_nodes.clone()).await? {
+
+            // Basis node ids in function signature are not expected to match basis node ids
+            // in provider cache
+            basis_network.basis_nodes = basis_nodes.clone();
+
             stage_context.record_events("Network analysis", 0, 0.0);
             return Ok(basis_network);
         }
