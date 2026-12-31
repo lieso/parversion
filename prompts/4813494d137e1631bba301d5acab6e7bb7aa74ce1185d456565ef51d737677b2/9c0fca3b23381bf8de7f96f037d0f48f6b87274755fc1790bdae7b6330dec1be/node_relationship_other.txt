@@ -44,40 +44,6 @@ general. They are not guaranteed to be paired by sample index or to represent
 the same specific record. Do not compare left sample 1 with right sample 1
 solely because they appear in the same position in the input.
 
-MODELING LEVEL AND DIRECT RELATIONSHIPS
-
-Determine whether a DIRECT relationship exists between the two
-extraction patterns at their current modeling level.
-
-Structured records may contain nested records, collections, and
-composite logical values. An extraction pattern may produce a
-fragment of one of these nested values.
-
-Sharing an enclosing record does not establish a direct
-relationship between two extraction patterns.
-
-For each pattern, identify the most immediate logical entity or
-value to which its transformed output belongs.
-
-If one pattern produces a record-level property and the other
-produces a fragment of a nested logical value, choose
-NO_RELATIONSHIP. The nested value must first be reconstructed
-before it can be combined with the record-level property.
-
-For example, consider an article containing a publication date
-and a body consisting of text interrupted by inline hyperlinks.
-
-- Publication date and article author: COMBINE.
-- Body text fragments and inline hyperlink text: MIXED_CONTENT.
-- Publication date and inline hyperlink text: NO_RELATIONSHIP.
-- Publication date and the reconstructed article body: COMBINE.
-
-An independently meaningful repeated property, such as a product's
-collection of tags, may still be combined with other properties of
-the product. Distinguish independent collection members from
-fragments whose meaning depends on their position within a
-composite value.
-
 Determine one of the following relationship types:
 
 EQUAL
@@ -185,10 +151,6 @@ NO_RELATIONSHIP
 Choose NO_RELATIONSHIP when the extraction patterns represent conceptually
 unrelated things or belong to different record structures that should not be
 joined.
-
-NO_RELATIONSHIP also applies when the patterns are indirectly
-related through a common enclosing record but belong to different
-modeling levels and should not be joined directly
 
 Examples include:
 
