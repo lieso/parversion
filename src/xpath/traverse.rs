@@ -62,32 +62,26 @@ pub fn traverse_using_xpath_axis(
             log::info!("Applying XPATH AXIS::Self_ - returning current value");
             return Ok(vec![value.clone()]);
         }
-        XPathAxis::Descendant => {
-            log::info!("Applying XPATH AXIS::Descendant - traversing all descendants");
-            let mut descendants = Vec::new();
-            let mut queue = lock.children.clone();
-            log::debug!("Starting with {} children", queue.len());
+        XPathAxis::Descendant | XPathAxis::DescendantOrSelf => {
+            let mut result = Vec::new();
 
-            let mut depth = 0;
-            while !queue.is_empty() {
-                let node = queue.remove(0);
-                let node_lock = read_lock!(node);
-                descendants.push(node.clone());
-                log::debug!(
-                    "  [Descendant depth {}] Added node {}, has {} children",
-                    depth,
-                    node_lock.id.to_string(),
-                    node_lock.children.len()
-                );
-                queue.extend(node_lock.children.clone());
-                depth += 1;
+            if matches!(xpath_axis, XPathAxis::DescendantOrSelf) {
+                result.push(value.clone());
             }
 
-            log::info!(
-                "XPATH AXIS::Descendant - found {} total descendants",
-                descendants.len()
-            );
-            Ok(descendants)
+            let mut stack: Vec<Graph> =
+                lock.children.iter().rev().cloned().collect();
+
+            while let Some(node) = stack.pop() {
+                {
+                    let node_lock = read_lock!(node);
+                    stack.extend(node_lock.children.iter().rev().cloned());
+                }
+
+                result.push(Value::from_graph(node));
+            }
+
+            return Ok(result);
         }
         XPathAxis::Ancestor => {
             log::info!("Applying XPATH AXIS::Ancestor - traversing all ancestors");
@@ -134,10 +128,8 @@ pub fn traverse_using_xpath_axis(
                     ))
                 }
             } else {
-                log::error!("XPATH AXIS::FollowingSibling - No parent found (root node)");
-                Err(Errors::XPathTraverseError(
-                    "Trying to visit following sibling on a root node".to_string(),
-                ))
+                log::debug!("XPATH AXIS::FollowingSibling - Root node has no siblings");
+                Ok(Vec::new())
             }
         }
         XPathAxis::PrecedingSibling => {
@@ -165,10 +157,8 @@ pub fn traverse_using_xpath_axis(
                     ))
                 }
             } else {
-                log::error!("XPATH AXIS::PrecedingSibling - No parent found (root node)");
-                Err(Errors::XPathTraverseError(
-                    "Trying to visit preceding sibling on a root node".to_string(),
-                ))
+                log::debug!("XPATH AXIS::PrecedingSibling - Root node has no siblings");
+                Ok(Vec::new())
             }
         }
         XPathAxis::Following => {
