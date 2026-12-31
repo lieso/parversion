@@ -148,6 +148,50 @@ pub async fn generate_translation_networks<P: Provider, R: Reasoner>(
 
 
 
+    // TEMPORARY: Only compare networks with matching recursive structure.
+    let cartesian_product = {
+        let is_recursive = |
+            context: &Arc<RwLock<NormalizationContext>>,
+            network: &Arc<BasisNetwork>,
+            | -> Option<bool> {
+                let graph = read_lock!(context).basis_graph.clone()?;
+
+                let root = graph.graph_roots.iter().find(|root| {
+                    read_lock!(root).basis_network.lineage == network.lineage
+                })?;
+
+                let recursive = read_lock!(root).children.iter().any(|child| {
+                    read_lock!(child).basis_network.lineage == network.lineage
+                });
+
+                Some(recursive)
+            };
+
+        let mut filtered = cartesian_product;
+
+        filtered.retain(|((left_context, left), (right_context, right))| {
+            let BasisNodeOrNetwork::BasisNetwork(right) = right else {
+                return true;
+            };
+
+            match (
+                is_recursive(left_context, left),
+                is_recursive(right_context, right),
+            ) {
+                (Some(left), Some(right)) => left == right,
+                _ => true,
+            }
+        });
+
+        log::info!("Filtered cartesian product length: {}", filtered.len());
+
+        filtered
+    };
+
+
+
+
+
 
 
     let mut handles = Vec::new();
