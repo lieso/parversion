@@ -580,7 +580,13 @@ impl BasisNetwork {
                             description: Some(target_network.description.clone()),
                         }
                     } else {
-                        unimplemented!();
+                        //unimplemented!();
+                        Network {
+                            id: ID::new(),
+                            name: self.name.clone(),
+                            denormalized_name: None,
+                            description: Some(self.description.clone()),
+                        }
                     }
                 } else {
                     unimplemented!();

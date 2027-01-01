@@ -771,6 +771,8 @@ async fn generate_basis_network<P: Provider, R: Reasoner>(
             // in provider cache
             basis_network.basis_nodes = basis_nodes.clone();
 
+            // TODO: inconsistent traversals between cached and current
+
             stage_context.record_events("Network analysis", 0, 0.0);
             return Ok(basis_network);
         }
