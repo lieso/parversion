@@ -667,6 +667,8 @@ async fn resolve_basis_networks<P: Provider, R: Reasoner>(
         handles.push(handle);
     }
 
+    let enumeration_lineages = placed.clone();
+
     for basis_node in &basis_nodes {
         if placed.contains(&basis_node.lineage) {
             continue;
@@ -674,7 +676,7 @@ async fn resolve_basis_networks<P: Provider, R: Reasoner>(
 
         let core_relationships =
             get_core_relationships(actual_relationships.clone(), &basis_node.lineage);
-
+        
         let mut basis_network_nodes: Vec<Arc<BasisNode>> = Vec::new();
 
         for relationship in &core_relationships {
@@ -704,6 +706,15 @@ async fn resolve_basis_networks<P: Provider, R: Reasoner>(
             continue;
         }
 
+        let indirect_relationships = get_indirect_relationships(
+            &actual_relationships,
+            &basis_network_nodes,
+            &enumeration_lineages,
+        );
+
+        let mut network_relationships = core_relationships;
+        network_relationships.extend(indirect_relationships);
+
         let cloned_provider = Arc::clone(&provider);
         let cloned_reasoner = Arc::clone(&reasoner);
         let cloned_normalization_context = Arc::clone(&normalization_context);
@@ -718,7 +729,7 @@ async fn resolve_basis_networks<P: Provider, R: Reasoner>(
                 &cloned_options,
                 &cloned_stage_context,
                 basis_network_nodes,
-                core_relationships.clone(),
+                network_relationships
             )
             .await
         });
@@ -864,6 +875,37 @@ pub async fn get_classification<P: Provider, R: Reasoner>(
     );
 
     Ok(Arc::new(classification))
+}
+
+fn get_indirect_relationships(
+    relationships: &[Arc<NodeRelationship>],
+    basis_nodes: &[Arc<BasisNode>],
+    enumeration_lineages: &HashSet<Lineage>,
+) -> Vec<Arc<NodeRelationship>> {
+    let reduction_lineages: HashSet<Lineage> = basis_nodes
+        .iter()
+        .map(|node| node.lineage.clone())
+        .collect();
+
+    relationships
+        .iter()
+        .filter(|relationship| {
+            matches!(
+                relationship.relationship_type,
+                NodeRelationshipType::IndirectRelationship { .. }
+            )
+        })
+        .filter(|relationship| {
+            let left = &relationship.left_basis_lineage;
+            let right = &relationship.right_basis_lineage;
+
+            (reduction_lineages.contains(left)
+                && enumeration_lineages.contains(right))
+                || (reduction_lineages.contains(right)
+                    && enumeration_lineages.contains(left))
+        })
+        .cloned()
+        .collect()
 }
 
 fn get_core_relationships(

@@ -8,6 +8,7 @@ pub enum NodeRelationshipType {
     Combine { traversal: Traversal },
     Equal { traversal: Traversal },
     MixedContent { traversal: Traversal },
+    IndirectRelationship { traversal: Traversal },
     NoRelationship,
 }
 

@@ -89,8 +89,10 @@ pub async fn basis_network<R: Reasoner>(
             let relationship_shape = match &relationship.relationship_type {
                 NodeRelationshipType::Combine { .. } => NetworkShape::Reduction,
                 NodeRelationshipType::MixedContent { .. } => NetworkShape::Enumeration,
-                NodeRelationshipType::Equal { .. } | NodeRelationshipType::NoRelationship => {
-                    continue
+                NodeRelationshipType::IndirectRelationship { .. }
+                | NodeRelationshipType::Equal { .. }
+                | NodeRelationshipType::NoRelationship => {
+                    continue;
                 }
             };
 

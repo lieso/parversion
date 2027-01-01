@@ -266,7 +266,7 @@ pub async fn node_relationship_other<R: Reasoner>(
 
     if !matches!(
         result.relationship_type,
-        RelationshipTypeResponse::NoRelationship | RelationshipTypeResponse::IndirectRelationship
+        RelationshipTypeResponse::NoRelationship
     ) {
         let (traversal, traversal_metadata) = reasoner
             .traversal(
@@ -288,7 +288,7 @@ pub async fn node_relationship_other<R: Reasoner>(
             right_basis_lineage: right.lineage.clone(),
             relationship_type: match result.relationship_type {
                 RelationshipTypeResponse::NoRelationship => unreachable!(),
-                RelationshipTypeResponse::IndirectRelationship => unreachable!(),
+                RelationshipTypeResponse::IndirectRelationship => NodeRelationshipType::IndirectRelationship { traversal },
                 RelationshipTypeResponse::Combine => NodeRelationshipType::Combine { traversal },
                 RelationshipTypeResponse::Equal => NodeRelationshipType::Equal { traversal },
                 RelationshipTypeResponse::MixedContent => {
