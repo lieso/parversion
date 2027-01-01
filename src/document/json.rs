@@ -370,7 +370,7 @@ impl Json {
 
                     if network.as_ref().is_some_and(|n| {
                         if let Some(ref ancestor) = ancestor.clone() {
-                            *n.denormalized_name.as_ref().unwrap() == ancestor.name
+                            *n.denormalized_name.as_ref().unwrap_or(&"".to_string()) == ancestor.name
                         } else {
                             false
                         }
