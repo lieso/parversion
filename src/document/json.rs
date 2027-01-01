@@ -462,7 +462,7 @@ impl Json {
 
                     let inner_result_value = inner_result.clone();
                     let network_name = child_context.network.clone().unwrap();
-                    let network_name = network_name.denormalized_name.clone().unwrap();
+                    let network_name = network_name.denormalized_name.clone().unwrap_or("".to_string());
 
                     if let Value::Object(ref mut map) = result {
                         if let Some(existing_object) = map.get_mut(&network_name) {
