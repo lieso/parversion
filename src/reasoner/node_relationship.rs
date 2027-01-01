@@ -16,6 +16,7 @@ pub enum RelationshipTypeResponse {
     Equal,
     MixedContent,
     NoRelationship,
+    IndirectRelationship,
 }
 
 #[derive(Deserialize, JsonSchema, Debug)]
@@ -28,7 +29,7 @@ pub enum SelfRelationshipTypeResponse {
 
 #[derive(Deserialize, Serialize, JsonSchema, Debug)]
 pub struct NodeRelationshipOtherResponse {
-    // The relationship type between LEFT and RIGHT (e.g. "COMBINE", "EQUAL", "MIXED_CONTENT", "NO_RELATIONSHIP")
+    // The relationship type between LEFT and RIGHT (e.g. "COMBINE", "EQUAL", "MIXED_CONTENT", "NO_RELATIONSHIP", "INDIRECT_RELATIONSHIP")
     pub relationship_type: RelationshipTypeResponse,
 }
 
@@ -265,7 +266,7 @@ pub async fn node_relationship_other<R: Reasoner>(
 
     if !matches!(
         result.relationship_type,
-        RelationshipTypeResponse::NoRelationship
+        RelationshipTypeResponse::NoRelationship | RelationshipTypeResponse::IndirectRelationship
     ) {
         let (traversal, traversal_metadata) = reasoner
             .traversal(
@@ -287,6 +288,7 @@ pub async fn node_relationship_other<R: Reasoner>(
             right_basis_lineage: right.lineage.clone(),
             relationship_type: match result.relationship_type {
                 RelationshipTypeResponse::NoRelationship => unreachable!(),
+                RelationshipTypeResponse::IndirectRelationship => unreachable!(),
                 RelationshipTypeResponse::Combine => NodeRelationshipType::Combine { traversal },
                 RelationshipTypeResponse::Equal => NodeRelationshipType::Equal { traversal },
                 RelationshipTypeResponse::MixedContent => {

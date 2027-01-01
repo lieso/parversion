@@ -39,6 +39,10 @@ Each sample contains:
    The field or fields produced by the extraction pattern. A field may be
    derived from an element's text, an attribute, or another transformation.
 
+   Transformed field names are inferred interpretations of the extracted
+   data. They may be overly specific or misleading. Use the surrounding
+   HTML and the role of the extracted value to establish its meaning.
+
 Samples on the two sides are evidence about the extraction patterns in
 general. They are not guaranteed to be paired by sample index or to represent
 the same specific record. Do not compare left sample 1 with right sample 1
@@ -65,6 +69,9 @@ EQUAL does not merely mean that two values happen to be identical. The
 patterns must have the same semantic role and represent the same conceptual
 kind of instance.
 
+Two fragments of the same logical content value are MIXED_CONTENT, even
+when they have identical field names, transformations or HTML structures.
+
 COMBINE
 
 Choose COMBINE when the two extraction patterns provide complementary,
@@ -78,29 +85,34 @@ Examples include:
 - A person's name and that same person's account balance.
 - A product's identifier and that same product's price.
 - A document's label and that same document's metadata.
+- A comment's author and that same comment's creation timestamp.
 - Fields split between a record's main row and an associated details row.
 
 COMBINE does not require either side to be meaningless on its own. It applies
-whenever both sides contribute distinct properties to the same record.
+when both sides contribute distinct properties to the same record.
 
 DOM containment does not prevent COMBINE. A containing element, its visible
 content, and values derived from its attributes may represent separate
 properties of one record.
 
-Do not use COMBINE when the outputs are ordered fragments of one rich-text or
-mixed-content value. Those cases are MIXED_CONTENT.
+Do not use COMBINE when both outputs participate in the construction of one
+rich-text or mixed-content value. Those cases are MIXED_CONTENT.
 
-Do not return NO_RELATIONSHIP merely because the correspondence between the
-two sides is uneven. One side may appear once while the other repeats, or one
+Do not use COMBINE when one output is a record-level property and the other
+is a fragment of a mixed-content value belonging to that record. Those cases
+are INDIRECT_RELATIONSHIP.
+
+Do not reject COMBINE merely because the correspondence between the two
+sides is uneven. One side may appear once while the other repeats, or one
 side may be optional and absent from some records. Decide from the semantic
 relationship between the two patterns, not from how many instances of each
 appear in the samples.
 
 MIXED_CONTENT
 
-Choose MIXED_CONTENT when both extraction patterns produce ordered fragments
-of one logical value and those fragments must be assembled according to DOM
-document order.
+Choose MIXED_CONTENT when both extraction patterns contribute to the
+construction of the same logical content value whose constituent parts must
+retain their DOM document order.
 
 This commonly occurs when text is interrupted by inline markup such as:
 
@@ -113,6 +125,10 @@ This commonly occurs when text is interrupted by inline markup such as:
 - <strong>
 - Similar inline or embedded elements
 
+It also occurs when a continuous logical content value is distributed
+across multiple paragraphs, quotations, code blocks or other content-bearing
+elements.
+
 For example, given:
 
     <div>
@@ -123,28 +139,119 @@ one pattern might extract direct text fragments while another extracts the
 text inside <i>. If reconstructing the logical value requires placing "quick"
 between the surrounding text, choose MIXED_CONTENT.
 
-MIXED_CONTENT means all of the following:
+Consider another example:
 
-- Both patterns contribute to one logical value, rather than to separate
-  properties of a record.
-- The fragments must be interleaved using DOM document order.
+    <div>
+      Read the <a href="/report">full report</a> for details.
+      <p>The findings are <strong>particularly important</strong>.</p>
+    </div>
+
+The following are all constituents of the same logical content value:
+
+- The direct text surrounding the hyperlink.
+- The hyperlink's visible text.
+- The hyperlink's destination.
+- The text within the paragraph.
+- The emphasised text within the paragraph.
+
+Choose MIXED_CONTENT when comparing extraction patterns representing any
+of these constituents.
+
+An embedded element may contribute multiple fields to a single position
+within the ordered content. For example, the destination and visible label
+of an embedded hyperlink describe the same embedded token. Both participate
+in the construction of the mixed-content value.
+
+MIXED_CONTENT means:
+
+- Both patterns contribute to one logical content value.
+- The position of their contributions within that value is significant.
 - Fragment boundaries and source field identities may need to be retained.
+- Multiple fields may describe the same embedded token.
 - One side must not simply be appended before or after an already concatenated
   value when that would lose the correct ordering.
 - The extraction pipeline may need to preserve individual text nodes or
   embedded tokens until relationship resolution is complete.
 
+The two patterns need not occur in the same sentence, paragraph or immediate
+parent element. They may represent different kinds of fragments appearing
+throughout the same logical content field.
+
+The patterns also need not occur together in every record. For example,
+some comments may contain italicised text, others may contain hyperlinks,
+and others may contain neither. These patterns can still represent
+constituents of the same logical comment body.
+
 MIXED_CONTENT is determined by output semantics, not merely by DOM structure.
 Parent-child containment, sibling proximity, or the presence of inline markup
 is not sufficient by itself.
 
-A value derived from an inline element or one of its attributes is an ordered
-fragment only when the transformed output explicitly represents that inline
-element as part of one logical rich-text value and its position relative to
-other fragments is semantically significant.
+For example:
 
-If outputs are separate record properties, choose COMBINE even if they come
-from the same element or from an element and one of its descendants.
+    <span class="author">Alice</span>
+    <span class="age">2 hours ago</span>
+
+These elements represent independent record properties. Choose COMBINE.
+
+In contrast:
+
+    <p>This is <span>particularly</span> important.</p>
+
+The text inside the span participates in the surrounding prose. Choose
+MIXED_CONTENT when comparing it with the surrounding text.
+
+Do not infer independent record properties from the subject matter of
+individual words or phrases within authored content. An emphasised person's
+name, geographical location, technical term or other meaningful phrase may
+simply be a fragment of the surrounding prose.
+
+INDIRECT_RELATIONSHIP
+
+Choose INDIRECT_RELATIONSHIP when the two extraction patterns are
+semantically related through a common underlying record, but one represents
+a record-level property and the other represents a constituent of a
+mixed-content value belonging to that record.
+
+The record-level property is directly related to the complete content
+value. Its relationship to the individual fragments within that value
+is indirect.
+
+For example, given:
+
+    <article>
+      <h1>Annual Report</h1>
+      <time datetime="2026-01-01">January 1</time>
+      <div class="body">
+        Read the <a href="/report">full report</a> for details.
+        <p>The results were <em>unexpected</em>.</p>
+      </div>
+    </article>
+
+The following classifications apply:
+
+- Article title and publication date: COMBINE.
+- Publication date and complete article body: COMBINE.
+- Publication date and an individual body text fragment:
+  INDIRECT_RELATIONSHIP.
+- Publication date and the embedded hyperlink destination:
+  INDIRECT_RELATIONSHIP.
+- Article title and the emphasised word "unexpected":
+  INDIRECT_RELATIONSHIP.
+- Body text and the embedded hyperlink: MIXED_CONTENT.
+- Embedded hyperlink and emphasised text: MIXED_CONTENT.
+- Embedded hyperlink destination and its visible text: MIXED_CONTENT.
+
+INDIRECT_RELATIONSHIP acknowledges that both patterns belong to the same
+underlying record while preserving the distinction between the record's
+properties and the constituents of its mixed-content values.
+
+Do not choose INDIRECT_RELATIONSHIP merely because two elements are
+nested at different DOM depths, have different cardinalities, or have
+different immediate parents.
+
+Do not choose INDIRECT_RELATIONSHIP when both patterns participate in
+the construction of the same logical content value. Those cases are
+MIXED_CONTENT.
 
 NO_RELATIONSHIP
 
@@ -160,35 +267,49 @@ Examples include:
 
 Do not infer a relationship from visual or DOM proximity alone.
 
+When two patterns have a meaningful association through a common record
+but one is a constituent of that record's mixed-content value, choose
+INDIRECT_RELATIONSHIP instead.
+
 DECISION PROCESS
 
 Apply the following process:
 
-1. Identify what conceptual entity or value each pattern represents.
+1. Identify what conceptual entity, property or content fragment each
+   extraction pattern represents.
 
 2. Determine whether the patterns belong to the same underlying record or
-   logical value. Use semantic roles, repeated container structure, ancestor
-   records, identifiers, and neighboring markup. Do not rely solely on sample
-   order.
+   logical content value. Use semantic roles, repeated container structure,
+   ancestor records, identifiers, and neighboring markup. Do not rely solely
+   on sample order or transformed field names.
 
-3. If both outputs are fragments of one logical value and DOM order is needed
-   to reconstruct that value, choose MIXED_CONTENT.
+3. If both patterns contribute to the same logical mixed-content value,
+   including different fields of an embedded token, choose MIXED_CONTENT.
 
-4. Otherwise, if the outputs are complementary properties of the same
+4. If one pattern represents a record-level property and the other represents
+   a constituent of that record's mixed-content value, choose
+   INDIRECT_RELATIONSHIP.
+
+5. Otherwise, if the outputs are complementary properties of the same
    specific records, choose COMBINE.
 
-5. Otherwise, if each pattern independently produces complete instances of
+6. Otherwise, if each pattern independently produces complete instances of
    the same conceptual type in the same role, choose EQUAL.
 
-6. Otherwise, choose NO_RELATIONSHIP.
+7. Otherwise, choose NO_RELATIONSHIP.
 
-When distinguishing COMBINE from MIXED_CONTENT, ask:
+When distinguishing COMBINE, MIXED_CONTENT and INDIRECT_RELATIONSHIP,
+consider how the original structured data would naturally be reconstructed.
 
-    Would these outputs naturally become separate fields on one structured
-    record, or must they be interleaved to reconstruct one value?
+- Both outputs are properties of the same record:
+  COMBINE.
 
-Separate fields indicate COMBINE. Ordered reconstruction of one value
-indicates MIXED_CONTENT.
+- Both outputs participate in constructing the same ordered content value:
+  MIXED_CONTENT.
+
+- One output is a property of the record and the other participates in
+  constructing an ordered content value belonging to that record:
+  INDIRECT_RELATIONSHIP.
 
 OUTPUT FORMAT
 
@@ -198,5 +319,5 @@ explanations, comments, or additional keys.
 The exact schema is:
 
 {
-  "relationship_type": "EQUAL" | "COMBINE" | "MIXED_CONTENT" | "NO_RELATIONSHIP"
+  "relationship_type": "EQUAL" | "COMBINE" | "MIXED_CONTENT" | "INDIRECT_RELATIONSHIP" | "NO_RELATIONSHIP"
 }
