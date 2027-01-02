@@ -2,7 +2,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use std::sync::{Arc, RwLock};
 
-use super::sampling::sample_most_different;
+use super::sampling::{sample_random, sample_most_different};
 use crate::basis_group::{BasisGroup, BasisGroupMetadata};
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
@@ -98,6 +98,7 @@ async fn get_user_prompt<R: Reasoner>(
     normalization_context: Arc<RwLock<NormalizationContext>>,
     group: Vec<Arc<Context>>,
 ) -> Result<String, Errors> {
+    let group = sample_random(group, 100);
     let group = sample_most_different(reasoner, Arc::clone(&normalization_context), group).await?;
     let context_strings: Vec<String> = group
         .iter()
