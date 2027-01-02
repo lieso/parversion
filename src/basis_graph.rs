@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
+use rayon::prelude::*;
 
 use crate::basis_network::BasisNetwork;
 use crate::graph_node::{Graph, GraphNode};
@@ -303,21 +304,26 @@ impl BasisGraph {
             write_lock!(instance).parents.clear();
         }
 
-        for instance in &instances {
-            let normal_context = normal_meta_context
-                .contexts_lookup
-                .get(&read_lock!(instance).id)
-                .unwrap()
-                .clone();
+        let parent_results: Vec<_> = instances
+            .par_iter()
+            .map(|instance| {
+                let normal_context = normal_meta_context
+                    .contexts_lookup
+                    .get(&read_lock!(instance).id)
+                    .unwrap()
+                    .clone();
 
-            let parent_instance = Self::get_parent(
-                Arc::clone(&normalization_context),
-                &traversal,
-                normal_context.clone(),
-                normal_meta_context,
-            )?;
+                Self::get_parent(
+                    Arc::clone(&normalization_context),
+                    traversal,
+                    normal_context,
+                    normal_meta_context,
+                )
+            })
+            .collect();
 
-            if let Some(parent_instance) = parent_instance {
+        for (instance, parent_result) in instances.iter().zip(parent_results) {
+            if let Some(parent_instance) = parent_result? {
                 log::info!("Instance has a parent");
 
                 write_lock!(parent_instance.graph_node)
@@ -326,6 +332,7 @@ impl BasisGraph {
                 write_lock!(instance).parents = vec![Arc::clone(&parent_instance.graph_node)];
             } else {
                 log::info!("Instance has no parent");
+
                 write_lock!(instance).parents = vec![Arc::clone(&parent)];
                 write_lock!(parent).children.push(Arc::clone(instance));
             }
