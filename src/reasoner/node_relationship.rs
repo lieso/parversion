@@ -342,7 +342,8 @@ async fn get_user_prompt_other(
     right: Arc<BasisNode>,
     right_contexts: &[Arc<Context>],
 ) -> Result<String, Errors> {
-    let left_context_strings: Vec<String> = left_contexts
+    let left_contexts = sample_random(left_contexts.to_vec(), read_lock!(normalization_context).context_sample_size);
+    let left_contexts: Vec<String> = left_contexts
         .iter()
         .map(|context| {
             context.generate_context_string_node_relationship(
@@ -351,14 +352,10 @@ async fn get_user_prompt_other(
             )
         })
         .collect::<Result<Vec<String>, Errors>>()?;
+    let left_contexts = left_contexts.join("\n\n---SNIPPET SEPARATOR---\n\n");
 
-    let samples = sample_random(
-        left_context_strings,
-        read_lock!(normalization_context).context_sample_size,
-    );
-    let left_context_string = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
-
-    let right_context_strings: Vec<String> = right_contexts
+    let right_contexts = sample_random(right_contexts.to_vec(), read_lock!(normalization_context).context_sample_size);
+    let right_contexts: Vec<String> = right_contexts
         .iter()
         .map(|context| {
             context.generate_context_string_node_relationship(
@@ -367,12 +364,7 @@ async fn get_user_prompt_other(
             )
         })
         .collect::<Result<Vec<String>, Errors>>()?;
-
-    let samples = sample_random(
-        right_context_strings,
-        read_lock!(normalization_context).context_sample_size,
-    );
-    let right_context_string = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
+    let right_contexts = right_contexts.join("\n\n---SNIPPET SEPARATOR---\n\n");
 
     Ok(format!(
         r##"
@@ -382,7 +374,7 @@ async fn get_user_prompt_other(
 [RIGHT]
 {}
 "##,
-        left_context_string, right_context_string
+        left_contexts, right_contexts
     ))
 }
 
