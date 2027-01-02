@@ -353,6 +353,8 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
             }
         }
 
+        log::debug!("comparisons: {}", comparisons.len());
+
         let children = read_lock!(current).children.clone();
 
         let child_results: Vec<_> = children
@@ -360,13 +362,13 @@ pub async fn generate_basis_networks<P: Provider, R: Reasoner>(
             .map(|child| {
                 let mut child_comparisons = Vec::new();
 
-                log::debug!("child subgraph hash: {:?}", read_lock!(child).subgraph_hash.to_string());
-
                 recurse(
                     Arc::clone(&normalization_context),
                     Arc::clone(child),
                     &mut child_comparisons,
                 )?;
+
+                log::debug!("child_comparisons: {}", child_comparisons.len());
 
                 Ok::<_, Errors>(child_comparisons)
             })
@@ -500,84 +502,92 @@ fn get_basis_node_neighbours(
     normalization_context: Arc<RwLock<NormalizationContext>>,
     graph: Graph,
 ) -> Result<Vec<Arc<BasisNode>>, Errors> {
-    let mut result: Vec<Arc<BasisNode>> = Vec::new();
+    let mut result = Vec::new();
 
     let meta_context = {
         let lock = read_lock!(normalization_context);
-        lock.meta_context
-            .clone()
-            .ok_or(Errors::DeficientNormalizationContextError(
+        lock.meta_context.clone().ok_or(
+            Errors::DeficientNormalizationContextError(
                 "Meta context not provided in normalization context".to_string(),
-            ))?
+            ),
+        )?
     };
 
+    let graph_id = read_lock!(graph).id.clone();
     let mut queue = VecDeque::new();
     let mut enqueued: HashSet<ID> = HashSet::new();
     let mut processed: HashSet<ID> = HashSet::new();
+
     queue.push_back(Arc::clone(&graph));
-    enqueued.insert(read_lock!(graph).id.clone());
+    enqueued.insert(graph_id.clone());
 
     while let Some(current) = queue.pop_front() {
-        processed.insert(read_lock!(current).id.clone());
+        let (current_id, parent) = {
+            let lock = read_lock!(current);
+            (lock.id.clone(), lock.parents.first().cloned())
+        };
 
-        let context = meta_context
-            .contexts_lookup
-            .get(&read_lock!(current).id)
-            .unwrap();
+        processed.insert(current_id.clone());
 
-        if let Some(basis_node) = {
+        let context = meta_context.contexts_lookup.get(&current_id).unwrap();
+
+        let basis_node = {
             let lock = read_lock!(normalization_context);
             lock.context_basis_node
                 .as_ref()
                 .and_then(|lookup| lookup.get(&context.id).cloned())
-        } {
-            if read_lock!(current).id != read_lock!(graph).id {
-                if !basis_node.transformations.is_empty() {
-                    result.push(basis_node.clone());
-                    continue;
+        };
+
+        if let Some(basis_node) = basis_node {
+            if current_id != graph_id && !basis_node.transformations.is_empty() {
+                result.push(basis_node);
+                continue;
+            }
+        }
+
+        {
+            let current_lock = read_lock!(current);
+            for child in &current_lock.children {
+                if enqueued.insert(read_lock!(child).id.clone()) {
+                    queue.push_back(Arc::clone(child));
                 }
             }
         }
 
-        for child in &read_lock!(current).children {
-            if enqueued.insert(read_lock!(child).id.clone()) {
-                queue.push_back(Arc::clone(child));
-            }
-        }
+        if let Some(parent) = parent {
+            let parent_lock = read_lock!(parent);
+            let siblings = &parent_lock.children;
 
-        if let Some(parent) = read_lock!(current).parents.first() {
-            if let Some(index_in_parent) = read_lock!(current).index_in_parent() {
-                let siblings = &read_lock!(parent).children;
-
-                let all_siblings_processed = read_lock!(parent)
-                    .children
+            if let Some(index) = siblings
+                .iter()
+                .position(|sibling| read_lock!(sibling).id == current_id)
+            {
+                let all_siblings_processed = siblings
                     .iter()
-                    .all(|c| processed.contains(&read_lock!(c).id));
+                    .all(|sibling| processed.contains(&read_lock!(sibling).id));
 
-                if all_siblings_processed {
-                    if enqueued.insert(read_lock!(parent).id.clone()) {
-                        queue.push_back(Arc::clone(parent));
-                    }
+                if all_siblings_processed && enqueued.insert(parent_lock.id.clone()) {
+                    queue.push_back(Arc::clone(&parent));
                 }
 
-                let mut nearest_siblings = Vec::new();
-                let mut left: i32 = index_in_parent as i32 - 1;
-                let mut right = index_in_parent + 1;
+                let mut left = index;
+                let mut right = index + 1;
 
-                while left >= 0 || right < siblings.len() {
-                    if left >= 0 {
-                        nearest_siblings.push(siblings[left as usize].clone());
+                while left > 0 || right < siblings.len() {
+                    if left > 0 {
                         left -= 1;
+                        let sibling = &siblings[left];
+                        if enqueued.insert(read_lock!(sibling).id.clone()) {
+                            queue.push_back(Arc::clone(sibling));
+                        }
                     }
-                    if right < siblings.len() {
-                        nearest_siblings.push(siblings[right].clone());
-                        right += 1;
-                    }
-                }
 
-                for sibling in nearest_siblings {
-                    if enqueued.insert(read_lock!(sibling).id.clone()) {
-                        queue.push_back(Arc::clone(&sibling));
+                    if right < siblings.len() {
+                        let sibling = &siblings[right];
+                        if enqueued.insert(read_lock!(sibling).id.clone()) {
+                            queue.push_back(Arc::clone(sibling));
+                        }
+                        right += 1;
                     }
                 }
             }
