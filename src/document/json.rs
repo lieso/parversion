@@ -103,7 +103,7 @@ impl Json {
 
                 let child_hashes: Vec<Hash> = children
                     .iter()
-                    .map(|child| read_lock!(child).hash.clone())
+                    .map(|child| read_lock!(child).subgraph_hash.clone())
                     .collect();
 
                 let mut subgraph_hash = Hash::from_items(child_hashes.clone());
