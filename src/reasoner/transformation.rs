@@ -3,7 +3,7 @@ use serde::Deserialize;
 use serde_json;
 use std::sync::{Arc, RwLock};
 
-use super::sampling::sample_most_different;
+use super::sampling::{sample_random, sample_most_different};
 use crate::data_node::FieldValue;
 use crate::prelude::*;
 use crate::reasoner::{get_system_prompt, Capability, PromptName, Reasoner, ReasonerMetadata};
@@ -214,6 +214,7 @@ async fn get_user_prompt<R: Reasoner>(
         .clone()
         .unwrap_or("Unknown".to_string());
 
+    let group = sample_random(group, 100);
     let group = sample_most_different(reasoner, Arc::clone(&normalization_context), group).await?;
     let context_strings: Vec<String> = group
         .iter()
