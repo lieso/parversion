@@ -112,15 +112,12 @@ async fn get_user_prompt(
     group: Vec<Arc<Context>>,
     candidate: String,
 ) -> Result<String, Errors> {
-    let context_strings: Vec<String> = group
+    let samples = sample_random(group, read_lock!(normalization_context).context_sample_size);
+    let samples: Vec<String> = samples
         .iter()
         .map(|context| context.generate_context_string(Arc::clone(&normalization_context)))
         .collect::<Result<Vec<String>, Errors>>()?;
-    let samples = sample_random(
-        context_strings,
-        read_lock!(normalization_context).context_sample_size,
-    );
-    let merged_samples = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
+    let samples = samples.join("\n\n---SNIPPET SEPARATOR---\n\n");
 
     Ok(format!(
         r##"
@@ -130,6 +127,6 @@ async fn get_user_prompt(
 [Snippets]
 {}
 "##,
-        candidate, merged_samples
+        candidate, samples
     ))
 }
